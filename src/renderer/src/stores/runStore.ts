@@ -4,10 +4,14 @@
  * into this store for the editor log panel, canvas highlighting and the
  * home screen run banner.
  */
+import { useEffect, useState } from 'react';
 import { create } from 'zustand';
+import { getDef } from '@core/flow';
+import { formatRunLog, runLogFileName } from '@core/runLog';
+import { formatMs } from '@core/util';
 import type { LogLevel } from '@core/types';
 import type { RunResult } from '@core/engine/engine';
-import type { ActiveRunInfo, RunMode, RunRequest, RunSource, RunStreamEvent } from '@shared/api';
+import type { ActiveRunInfo, DebugCommand, PausedState, RunMode, RunRequest, RunSource, RunStreamEvent } from '@shared/api';
 import { toast, toastError, useAppStore } from './appStore';
 import { useEditorStore } from './editorStore';
 
@@ -37,20 +41,48 @@ interface RunState {
   logs: RunLogEntry[];
   finished: FinishedRun | null;
   activeNodeId: string | null;
+  /** Set while the debugger holds the run before a step. */
+  paused: PausedState | null;
+  /** A step command is being carried out. */
+  stepping: boolean;
+  /** Pause was requested but the current step is still running. */
+  pausePending: boolean;
+  /** Total time the current run has spent paused. */
+  pausedMs: number;
+  /** The run the log belongs to. */
+  lastRun: ActiveRunInfo | null;
+  finishedAt: number;
   panelOpen: boolean;
   starting: boolean;
   handleEvent: (ev: RunStreamEvent) => void;
   startRun: (req: RunRequest) => Promise<boolean>;
   stopRun: () => Promise<void>;
+  debugCommand: (command: DebugCommand) => Promise<void>;
   clearLogs: () => void;
   setPanelOpen: (open: boolean) => void;
 }
 
 let logSeq = 0;
+/** Entries kept in the store and rendered. */
 const MAX_LOGS = 600;
+/** Entries kept for saving / copying the log. */
+const MAX_HISTORY = 50_000;
+let history: RunLogEntry[] = [];
+let historyDropped = 0;
 
-function pushLog(logs: RunLogEntry[], entry: Omit<RunLogEntry, 'id' | 'time'>): RunLogEntry[] {
-  const next = [...logs, { ...entry, id: ++logSeq, time: Date.now() }];
+function resetHistory(): void {
+  history = [];
+  historyDropped = 0;
+}
+
+function pushLog(logs: RunLogEntry[], fields: Omit<RunLogEntry, 'id' | 'time'>): RunLogEntry[] {
+  const entry: RunLogEntry = { ...fields, id: ++logSeq, time: Date.now() };
+  history.push(entry);
+  if (history.length > MAX_HISTORY) {
+    // Drop in chunks so long runs do not shift the whole array on every entry.
+    historyDropped += history.splice(0, 5_000).length;
+  }
+  const next = [...logs, entry];
   return next.length > MAX_LOGS ? next.slice(next.length - MAX_LOGS) : next;
 }
 
@@ -61,13 +93,24 @@ function describeResult(f: FinishedRun): string {
   return `Failed after ${formatMs(r.durationMs)}: ${r.error ?? 'Unknown error'}`;
 }
 
-import { formatMs } from '@core/util';
+const PAUSE_NOTES: Partial<Record<PausedState['reason'], string>> = {
+  start: 'Debugger ready — paused before the first step',
+  breakpoint: 'Paused at breakpoint',
+  pause: 'Paused',
+  'run-to': 'Paused at the selected step'
+};
+
+const NOT_PAUSED = { paused: null, stepping: false, pausePending: false };
 
 export const useRunStore = create<RunState>((set, get) => ({
   info: null,
   logs: [],
   finished: null,
   activeNodeId: null,
+  ...NOT_PAUSED,
+  pausedMs: 0,
+  lastRun: null,
+  finishedAt: 0,
   panelOpen: false,
   starting: false,
 
@@ -84,8 +127,12 @@ export const useRunStore = create<RunState>((set, get) => ({
           source: ev.source,
           startedAt: ev.startedAt
         };
+        resetHistory();
         set({
           info,
+          lastRun: info,
+          ...NOT_PAUSED,
+          pausedMs: 0,
           activeNodeId: null,
           finished: null,
           panelOpen: true,
@@ -114,6 +161,25 @@ export const useRunStore = create<RunState>((set, get) => ({
         });
         return;
       }
+      case 'paused': {
+        if (!state.info || state.info.runId !== ev.runId) return;
+        // The same pause is sent again once the cursor position is known.
+        const repeated = state.paused?.step === ev.state.step;
+        const note = repeated ? undefined : PAUSE_NOTES[ev.state.reason];
+        set({
+          paused: ev.state,
+          stepping: false,
+          pausePending: false,
+          ...(note ? { logs: pushLog(state.logs, { kind: 'system', message: note, nodeId: ev.state.nodeId, elapsedMs: ev.state.elapsedMs }) } : {})
+        });
+        if (!repeated) window.dispatchEvent(new CustomEvent('mm:debug-focus', { detail: ev.state.nodeId }));
+        return;
+      }
+      case 'resumed': {
+        if (!state.info || state.info.runId !== ev.runId) return;
+        set({ paused: null, stepping: ev.stepping, pausedMs: ev.pausedMs });
+        return;
+      }
       case 'finished': {
         const finished: FinishedRun = {
           macroId: ev.macroId,
@@ -123,7 +189,7 @@ export const useRunStore = create<RunState>((set, get) => ({
           result: ev.result
         };
         const logs = pushLog(state.logs, { kind: 'system', message: describeResult(finished), elapsedMs: ev.result.durationMs });
-        set({ info: null, activeNodeId: null, finished, logs, panelOpen: true });
+        set({ info: null, activeNodeId: null, ...NOT_PAUSED, finishedAt: Date.now(), finished, logs, panelOpen: true });
         if (ev.result.status === 'success') {
           toast('success', 'Macro finished', `${ev.macroName} · ${describeResult(finished).toLowerCase()}`);
         } else if (ev.result.status === 'error') {
@@ -170,7 +236,20 @@ export const useRunStore = create<RunState>((set, get) => ({
     }
   },
 
+  async debugCommand(command) {
+    const state = get();
+    if (!state.info) return;
+    if (command.type === 'pause' && !state.paused) set({ pausePending: true });
+    try {
+      await api.run.debug(command);
+    } catch (err) {
+      set({ pausePending: false });
+      toastError('The debugger did not respond', err);
+    }
+  },
+
   clearLogs() {
+    resetHistory();
     set({ logs: [] });
   },
 
@@ -178,3 +257,67 @@ export const useRunStore = create<RunState>((set, get) => ({
     set({ panelOpen: open });
   }
 }));
+
+/** Run time in ms (pauses excluded), ticking while a run is active. */
+export function useRunElapsed(): number {
+  const info = useRunStore((s) => s.info);
+  const paused = useRunStore((s) => s.paused);
+  const pausedMs = useRunStore((s) => s.pausedMs);
+  const finished = useRunStore((s) => s.finished);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!info || paused) return;
+    setNow(Date.now());
+    const t = window.setInterval(() => setNow(Date.now()), 100);
+    return () => window.clearInterval(t);
+  }, [info, paused]);
+
+  if (paused) return paused.elapsedMs;
+  if (info) return Math.max(0, now - info.startedAt - pausedMs);
+  return finished ? finished.result.durationMs : 0;
+}
+
+/** The complete log of the last run as plain text (not limited to the entries on screen). */
+function runLogText(): { name: string; text: string } | null {
+  const { lastRun, info, paused, finished } = useRunStore.getState();
+  if (history.length === 0) return null;
+  const open = useEditorStore.getState().macro;
+  const macro = open && open.id === lastRun?.macroId ? open : useAppStore.getState().macros.find((m) => m.id === lastRun?.macroId);
+  const labels = new Map((macro?.actions ?? []).map((a) => [a.id, a.label?.trim() || getDef(a.type).title]));
+  const macroName = lastRun?.macroName ?? 'Macro';
+  const text = formatRunLog(
+    history.map((l) => ({ kind: l.kind, message: l.message, time: l.time, elapsedMs: l.elapsedMs, step: l.nodeId ? labels.get(l.nodeId) : undefined })),
+    {
+      macroName,
+      mode: lastRun?.mode,
+      startedAt: lastRun?.startedAt,
+      status: paused ? 'paused' : info ? 'running' : finished?.result.status,
+      dropped: historyDropped
+    }
+  );
+  return { name: runLogFileName(macroName, lastRun?.startedAt ?? Date.now()), text };
+}
+
+export async function saveRunLog(): Promise<void> {
+  const log = runLogText();
+  if (!log) return;
+  try {
+    const res = await api.files.saveLog(log.name, log.text);
+    if (res.error) toast('error', 'Could not save the log', res.error);
+    else if (!res.canceled) toast('success', 'Log saved', res.paths[0]);
+  } catch (err) {
+    toastError('Could not save the log', err);
+  }
+}
+
+export async function copyRunLog(): Promise<void> {
+  const log = runLogText();
+  if (!log) return;
+  try {
+    await navigator.clipboard.writeText(log.text);
+    toast('success', 'Log copied');
+  } catch (err) {
+    toastError('Could not copy the log', err);
+  }
+}

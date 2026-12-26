@@ -12,6 +12,7 @@ import {
   type AppInfo,
   type AppSettings,
   type BackendStatus,
+  type DebugCommand,
   type ExportResult,
   type HotkeyEvent,
   type ImportResult,
@@ -25,7 +26,7 @@ import recorderScriptSource from './backend/windowsRecorder.ps1?raw';
 import { RecorderProcess, writeHelperScript } from './backend/helper';
 import { WindowsInputBridge } from './backend/windowsBridge';
 import { RecordController } from './recordController';
-import { RunController } from './runController';
+import { RunController, type DebugHotkeys } from './runController';
 import { Store } from './store';
 
 registerBuiltinActions();
@@ -76,6 +77,22 @@ function sendRecordEvent(event: RecordStreamEvent): void {
 
 function sendHotkey(event: HotkeyEvent): void {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC.hotkey, event);
+}
+
+/** Registers / releases the debugger hotkeys that only exist while a run needs them. */
+function syncDebugHotkeys(keys: DebugHotkeys): void {
+  const apply = (accel: string, action: HotkeyEvent['action'], on: boolean): void => {
+    if (globalShortcut.isRegistered(accel) === on) return;
+    try {
+      if (on) globalShortcut.register(accel, () => sendHotkey({ action }));
+      else globalShortcut.unregister(accel);
+    } catch (err) {
+      console.error(`[monomacro] Could not update ${accel}:`, err);
+    }
+  };
+  apply('F7', 'pause', keys.pause);
+  apply('F10', 'step', keys.step);
+  apply('Shift+F10', 'step-over', keys.step);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -353,6 +370,26 @@ function registerIpc(): void {
     }
   });
 
+  ipcMain.handle(IPC.filesSaveLog, async (_e, suggestedName: string, text: string): Promise<ExportResult> => {
+    if (typeof text !== 'string' || !text) return { canceled: true, paths: [], error: 'The log is empty.' };
+    const res = await showSave({
+      title: 'Save run log',
+      buttonLabel: 'Save',
+      defaultPath: join(app.getPath('documents'), `${safeFileName(String(suggestedName ?? ''), 'run log')}.txt`),
+      filters: [
+        { name: 'Text file', extensions: ['txt'] },
+        { name: 'Log file', extensions: ['log'] }
+      ]
+    });
+    if (res.canceled || !res.filePath) return { canceled: true, paths: [] };
+    try {
+      writeFileSync(res.filePath, text, 'utf8');
+      return { canceled: false, paths: [res.filePath] };
+    } catch (err) {
+      return { canceled: false, paths: [], error: `Could not write the file: ${err instanceof Error ? err.message : String(err)}` };
+    }
+  });
+
   /* ---- Run ---- */
   ipcMain.handle(IPC.runStart, (_e, req: RunRequest) => {
     if (!runController) return { ok: false, error: 'The run engine is not ready yet.' };
@@ -360,6 +397,12 @@ function registerIpc(): void {
   });
   ipcMain.handle(IPC.runStop, () => {
     runController?.stop();
+  });
+  ipcMain.handle(IPC.runDebug, (_e, command: DebugCommand) => {
+    if (command && typeof command.type === 'string') runController?.debug(command);
+  });
+  ipcMain.handle(IPC.runBreakpoints, (_e, ids: string[]) => {
+    if (Array.isArray(ids)) runController?.setBreakpoints(ids);
   });
   ipcMain.handle(IPC.runActive, () => runController?.getActive() ?? null);
 
@@ -408,7 +451,7 @@ if (gotLock) {
     }
 
     bridge = new WindowsInputBridge(inputScriptPath);
-    runController = new RunController(store, bridge, sendRunEvent);
+    runController = new RunController(store, bridge, sendRunEvent, syncDebugHotkeys);
     recordController = new RecordController(recorderScriptPath, sendRecordEvent);
 
     registerIpc();

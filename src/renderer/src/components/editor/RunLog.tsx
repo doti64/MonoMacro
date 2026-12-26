@@ -1,11 +1,34 @@
-/** Collapsible run log drawer shown under the editor stage. */
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, CircleCheck, CircleX, Eraser, Info, Square, TriangleAlert } from 'lucide-react';
+/** Collapsible, resizable run log drawer shown under the editor stage. */
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { ChevronDown, CircleCheck, CircleX, Copy, Eraser, Info, Save, Search, Square, TriangleAlert } from 'lucide-react';
 import { getDef } from '@core/flow';
-import { formatMs } from '@core/util';
+import { formatMs, matches } from '@core/util';
+import { revealNode } from '../../stores/editorActions';
 import { useEditorStore } from '../../stores/editorStore';
-import { useRunStore, type RunLogEntry } from '../../stores/runStore';
+import { copyRunLog, saveRunLog, useRunElapsed, useRunStore, type RunLogEntry } from '../../stores/runStore';
 import { cx, formatElapsed } from '../../utils/format';
+
+const HEIGHT_KEY = 'mm.runLogHeight';
+const MIN_HEIGHT = 110;
+const DEFAULT_HEIGHT = 212;
+
+type LogFilter = 'all' | 'steps' | 'issues';
+
+const FILTERS: Array<{ id: LogFilter; label: string; title: string }> = [
+  { id: 'all', label: 'All', title: 'Show every entry' },
+  { id: 'steps', label: 'Steps', title: 'Show executed steps only' },
+  { id: 'issues', label: 'Issues', title: 'Show warnings and errors only' }
+];
+
+function passes(entry: RunLogEntry, filter: LogFilter): boolean {
+  if (filter === 'steps') return entry.kind === 'action';
+  if (filter === 'issues') return entry.kind === 'warn' || entry.kind === 'error';
+  return true;
+}
+
+function clampHeight(h: number): number {
+  return Math.round(Math.max(MIN_HEIGHT, Math.min(window.innerHeight * 0.6, h)));
+}
 
 function LogIcon({ entry }: { entry: RunLogEntry }) {
   switch (entry.kind) {
@@ -25,27 +48,20 @@ function LogIcon({ entry }: { entry: RunLogEntry }) {
 export function RunLog() {
   const panelOpen = useRunStore((s) => s.panelOpen);
   const info = useRunStore((s) => s.info);
+  const paused = useRunStore((s) => s.paused);
   const logs = useRunStore((s) => s.logs);
   const finished = useRunStore((s) => s.finished);
   const setPanelOpen = useRunStore((s) => s.setPanelOpen);
   const clearLogs = useRunStore((s) => s.clearLogs);
   const stopRun = useRunStore((s) => s.stopRun);
   const macro = useEditorStore((s) => s.macro);
+  const elapsed = useRunElapsed();
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    if (!info) return;
-    setNow(Date.now());
-    const t = window.setInterval(() => setNow(Date.now()), 100);
-    return () => window.clearInterval(t);
-  }, [info]);
-
-  useEffect(() => {
-    if (!panelOpen) return;
-    const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [logs.length, panelOpen]);
+  /** Follow new entries unless the user scrolled up to read older ones. */
+  const followRef = useRef(true);
+  const [filter, setFilter] = useState<LogFilter>('all');
+  const [query, setQuery] = useState('');
+  const [height, setHeight] = useState(() => clampHeight(Number(localStorage.getItem(HEIGHT_KEY)) || DEFAULT_HEIGHT));
 
   const nodeLabels = useMemo(() => {
     const map = new Map<string, string>();
@@ -55,17 +71,57 @@ export function RunLog() {
     return map;
   }, [macro]);
 
+  const visible = useMemo(
+    () => logs.filter((l) => passes(l, filter) && (!query.trim() || matches(`${l.message} ${(l.nodeId && nodeLabels.get(l.nodeId)) || ''}`, query))),
+    [logs, filter, query, nodeLabels]
+  );
+
+  const lastId = visible[visible.length - 1]?.id;
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (panelOpen && el && followRef.current) el.scrollTop = el.scrollHeight;
+  }, [lastId, panelOpen, height]);
+
   if (!panelOpen) return null;
 
   const running = !!info;
   const errorCount = logs.filter((l) => l.kind === 'error').length;
   const warnCount = logs.filter((l) => l.kind === 'warn').length;
-  const elapsed = info ? now - info.startedAt : finished ? finished.result.durationMs : 0;
-  const status = running ? (info.mode === 'dry' ? 'DRY RUN' : 'LIVE RUN') : finished ? finished.result.status.toUpperCase() : 'IDLE';
-  const statusTone = running ? (info.mode === 'dry' ? 'dry' : 'live') : finished ? finished.result.status : 'idle';
+  const status = paused ? 'PAUSED' : running ? (info.mode === 'dry' ? 'DRY RUN' : 'LIVE RUN') : finished ? finished.result.status.toUpperCase() : 'IDLE';
+  const statusTone = running ? (info.mode === 'dry' && !paused ? 'dry' : 'live') : finished ? finished.result.status : 'idle';
+
+  const startResize = (e: ReactPointerEvent<HTMLDivElement>): void => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const startY = e.clientY;
+    const base = height;
+    let next = base;
+    const onMove = (ev: PointerEvent): void => {
+      next = clampHeight(base + startY - ev.clientY);
+      setHeight(next);
+    };
+    const finish = (): void => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+      localStorage.setItem(HEIGHT_KEY, String(next));
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+  };
 
   return (
-    <section className={cx('run-log', running && 'is-running')} aria-label="Run log">
+    <section className={cx('run-log', running && !paused && 'is-running')} style={{ height }} aria-label="Run log">
+      <div
+        className="run-log-resize"
+        title="Drag to resize · double-click to reset"
+        onPointerDown={startResize}
+        onDoubleClick={() => {
+          setHeight(DEFAULT_HEIGHT);
+          localStorage.removeItem(HEIGHT_KEY);
+        }}
+      />
       <header className="run-log-head">
         <span className={cx('run-log-dot', `tone-${statusTone}`)} />
         <span className="run-log-title">Run log</span>
@@ -75,12 +131,30 @@ export function RunLog() {
         <span className="run-log-spacer" />
         {logs.length > 0 && (
           <span className="run-log-counts">
+            {visible.length !== logs.length && `${visible.length} of `}
             {logs.length} entr{logs.length === 1 ? 'y' : 'ies'}
             {warnCount > 0 && <span className="count-warn"> · {warnCount} warning{warnCount === 1 ? '' : 's'}</span>}
             {errorCount > 0 && <span className="count-err"> · {errorCount} error{errorCount === 1 ? '' : 's'}</span>}
           </span>
         )}
-        <span className="run-log-elapsed" title="Elapsed time">{formatElapsed(elapsed)}</span>
+        <span className="run-log-elapsed" title="Run time, pauses excluded">{formatElapsed(elapsed)}</span>
+        <div className="run-log-filters" role="group" aria-label="Filter log entries">
+          {FILTERS.map((f) => (
+            <button key={f.id} type="button" className={cx(filter === f.id && 'active')} aria-pressed={filter === f.id} title={f.title} onClick={() => setFilter(f.id)}>
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <label className="run-log-search">
+          <Search size={11} />
+          <input type="text" value={query} placeholder="Search" aria-label="Search the log" spellCheck={false} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <button className="icon-btn icon-btn-xs" title="Copy the whole log" onClick={() => void copyRunLog()} disabled={logs.length === 0}>
+          <Copy size={13} />
+        </button>
+        <button className="icon-btn icon-btn-xs" title="Save the whole log to a text file" onClick={() => void saveRunLog()} disabled={logs.length === 0}>
+          <Save size={13} />
+        </button>
         <button className="icon-btn icon-btn-xs" title="Clear the log" onClick={clearLogs} disabled={logs.length === 0}>
           <Eraser size={13} />
         </button>
@@ -95,25 +169,45 @@ export function RunLog() {
         </button>
       </header>
 
-      <div ref={scrollRef} className="run-log-body">
+      <div
+        ref={scrollRef}
+        className="run-log-body"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          followRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+        }}
+      >
         {logs.length === 0 ? (
           <div className="run-log-empty">
             <Info size={13} />
             <span>
-              No runs yet. Use <strong>Dry run</strong> to simulate the macro safely, or <strong>Run</strong> (F9) to send real input. Every step and log message appears here.
+              Nothing logged yet. Use <strong>Dry run</strong> to simulate the macro safely, <strong>Debug</strong> (F10) to go through it one step at a time, or <strong>Run</strong> (F9) to send real input. Every step and log message appears here.
             </span>
           </div>
+        ) : visible.length === 0 ? (
+          <div className="run-log-empty">
+            <Search size={13} />
+            <span>No entries match the filter.</span>
+          </div>
         ) : (
-          logs.map((entry) => (
-            <div key={entry.id} className={cx('log-row', `log-${entry.kind}`)}>
-              <span className="log-time">{typeof entry.elapsedMs === 'number' ? formatMs(entry.elapsedMs) : ''}</span>
-              <span className="log-icon">
-                <LogIcon entry={entry} />
-              </span>
-              <span className="log-msg">{entry.message}</span>
-              {entry.nodeId && nodeLabels.get(entry.nodeId) && <span className="log-node">{nodeLabels.get(entry.nodeId)}</span>}
-            </div>
-          ))
+          visible.map((entry) => {
+            const nodeId = entry.nodeId;
+            const label = nodeId ? nodeLabels.get(nodeId) : undefined;
+            return (
+              <div key={entry.id} className={cx('log-row', `log-${entry.kind}`)}>
+                <span className="log-time">{typeof entry.elapsedMs === 'number' ? formatMs(entry.elapsedMs) : ''}</span>
+                <span className="log-icon">
+                  <LogIcon entry={entry} />
+                </span>
+                <span className="log-msg">{entry.message}</span>
+                {nodeId && label && (
+                  <button type="button" className="log-node" title="Show this step" onClick={() => revealNode(nodeId)}>
+                    {label}
+                  </button>
+                )}
+              </div>
+            );
+          })
         )}
       </div>
     </section>

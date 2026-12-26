@@ -432,3 +432,55 @@ export function normalizeMacro(macro: Macro): Macro {
 
 export { outgoingConnection, slotKey };
 export type { FlowForest, FlowNode, SlotRef };
+
+/* -------------------------------------------------------------------------- */
+/* Clipboard & reordering                                                     */
+/* -------------------------------------------------------------------------- */
+
+/** Self-contained copy of steps (with nested content) that can be pasted into any macro. */
+export interface StepClip {
+  blocks: FlowNode[];
+  actions: ActionInstance[];
+}
+
+/** Copies steps in timeline order. Steps nested inside another copied step come along with it. */
+export function copyBlocks(macro: Macro, nodeIds: string[]): StepClip {
+  const forest = parseFlow(macro);
+  const wanted = new Set(nodeIds);
+  const covered = new Set<string>();
+  const blocks: FlowNode[] = [];
+  for (const id of flatIds(forest)) {
+    if (!wanted.has(id) || covered.has(id)) continue;
+    const loc = locateBlock(forest, id);
+    if (!loc) continue;
+    blocks.push(structuredClone(loc.node));
+    for (const sub of collectSubtreeIds(loc.node)) covered.add(sub);
+  }
+  return { blocks, actions: structuredClone(macro.actions.filter((a) => covered.has(a.id))) };
+}
+
+/** Pastes copied steps with fresh ids. */
+export function pasteBlocks(macro: Macro, clip: StepClip, target: InsertTarget, offset: Vec2 = { x: 0, y: 0 }): { macro: Macro; newIds: string[]; allIds: string[] } {
+  const idMap = new Map<string, string>();
+  const blocks = clip.blocks.map((b) => cloneBlock(b, () => newId('a'), idMap));
+  const actions = clip.actions.map((a) => ({
+    ...structuredClone(a),
+    id: idMap.get(a.id) ?? newId('a'),
+    pos: { x: a.pos.x + offset.x, y: a.pos.y + offset.y },
+    groupId: null
+  }));
+  const next = insertBlocks(macro, target, blocks, [...macro.actions, ...actions]);
+  if (next === macro) return { macro, newIds: [], allIds: [] };
+  return { macro: next, newIds: blocks.map((b) => b.id), allIds: [...idMap.values()] };
+}
+
+/** Moves a step up (-1) or down (+1) within its own chain. */
+export function shiftNode(macro: Macro, nodeId: string, delta: -1 | 1): Macro {
+  const forest = parseFlow(macro);
+  const loc = locateBlock(forest, nodeId);
+  const neighbour = loc?.chain[loc.index + delta];
+  if (!loc || !neighbour) return macro;
+  loc.chain[loc.index + delta] = loc.node;
+  loc.chain[loc.index] = neighbour;
+  return applyForest(macro, forest);
+}

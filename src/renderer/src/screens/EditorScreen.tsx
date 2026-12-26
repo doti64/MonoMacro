@@ -6,13 +6,15 @@
 import { useEffect } from 'react';
 import { AlertTriangle, ArrowLeft, LoaderCircle, RefreshCw } from 'lucide-react';
 import type { RunStreamEvent } from '@shared/api';
-import { useAppStore } from '../stores/appStore';
+import { toast, useAppStore } from '../stores/appStore';
+import { handleDebugHotkey, useDebugStore } from '../stores/debugStore';
 import { useEditorStore } from '../stores/editorStore';
 import { requestDeleteNodes, saveWithFeedback } from '../stores/editorActions';
 import { useRecordStore } from '../stores/recordStore';
 import { useRunStore } from '../stores/runStore';
 import { isEditableTarget } from '../utils/format';
 import { AdvancedEditor } from '../components/editor/AdvancedEditor';
+import { DebugBar } from '../components/editor/DebugBar';
 import { EditorHeader } from '../components/editor/EditorHeader';
 import { Inspector } from '../components/editor/Inspector';
 import { Library } from '../components/editor/Library';
@@ -67,11 +69,21 @@ export function EditorScreen({ macroId }: { macroId: string }) {
   /* ---- Keyboard shortcuts ---- */
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (isEditableTarget(e.target)) return;
       const app = useAppStore.getState();
       if (app.confirm || app.prompt || app.settingsOpen || app.helpOpen) return;
       const st = useEditorStore.getState();
       if (!st.macro) return;
+
+      // Debugger keys also work from text fields. While a run needs them they are
+      // global hotkeys, in which case Windows does not deliver them here.
+      if (e.key === 'F7' || e.key === 'F10') {
+        // The key capture field of keyboard steps records these keys itself.
+        if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+        e.preventDefault();
+        if (!e.repeat) handleDebugHotkey(e.key === 'F7' ? 'pause' : e.shiftKey ? 'step-over' : 'step', true);
+        return;
+      }
+      if (isEditableTarget(e.target)) return;
 
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
@@ -97,7 +109,37 @@ export function EditorScreen({ macroId }: { macroId: string }) {
         if (st.selectedIds.length > 0) st.duplicateSelection();
         return;
       }
+      if (mod && key === 'a') {
+        e.preventDefault();
+        st.selectAll();
+        return;
+      }
+      if (mod && (key === 'c' || key === 'x')) {
+        // Leave text selections (e.g. in the run log) to the browser.
+        if (window.getSelection()?.toString()) return;
+        const count = st.copySelection();
+        if (count === 0) return;
+        e.preventDefault();
+        if (key === 'x') st.deleteNodes(st.selectedIds);
+        toast('info', key === 'x' ? 'Steps cut' : 'Steps copied', `${count} step${count === 1 ? '' : 's'} — paste with Ctrl+V, also into another macro.`);
+        return;
+      }
+      if (mod && key === 'v') {
+        if (st.pasteSteps() > 0) e.preventDefault();
+        return;
+      }
+      if (e.altKey && !mod && (key === 'arrowup' || key === 'arrowdown')) {
+        e.preventDefault();
+        st.shiftSelected(key === 'arrowup' ? -1 : 1);
+        return;
+      }
       if (mod || e.altKey) return;
+
+      if (key === 'b') {
+        e.preventDefault();
+        useDebugStore.getState().toggle(st.selectedIds);
+        return;
+      }
 
       if (key === 'delete' || key === 'backspace') {
         if (st.selectedIds.length > 0) {
@@ -175,6 +217,7 @@ export function EditorScreen({ macroId }: { macroId: string }) {
           <div className="editor-workspace">
             {mode === 'simple' ? <SimpleEditor /> : <AdvancedEditor />}
           </div>
+          <DebugBar />
           <RunLog />
         </div>
         <Inspector />

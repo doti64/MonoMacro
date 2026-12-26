@@ -23,17 +23,19 @@ import {
   Ungroup,
   Unlink
 } from 'lucide-react';
-import { ENTRY_SLOT, flatOrder, getDef, nestedPorts, parseFlow, slotKey, type FlowNode, type SlotRef } from '@core/flow';
+import { ENTRY_SLOT, collectSubtreeIds, flatOrder, getDef, nestedPorts, parseFlow, slotKey, type FlowNode, type SlotRef } from '@core/flow';
 import { moveNode, ungroup, updateGroup, type InsertTarget } from '@core/ops';
 import { estimateLabel, validateActionInstance, validateMacro, type MacroIssue } from '@core/validate';
 import type { ActionDefinition, ActionInstance, MacroGroup, Params } from '@core/types';
 import { toast } from '../../stores/appStore';
+import { useBreakpoints } from '../../stores/debugStore';
 import { useEditorStore } from '../../stores/editorStore';
 import { useRecordStore } from '../../stores/recordStore';
 import { useRunStore } from '../../stores/runStore';
 import { requestDeleteNodes, toggleActionEnabled } from '../../stores/editorActions';
 import { cx, pluralize } from '../../utils/format';
 import { ActionGlyph, actionColor, portColor } from '../../utils/icons';
+import { BreakpointButton } from './BreakpointButton';
 import { RecordBar } from './EditorHeader';
 
 function safeSummary(def: ActionDefinition, params: Params): string {
@@ -81,6 +83,8 @@ export function SimpleEditor() {
 
   const runInfo = useRunStore((s) => s.info);
   const activeNodeId = useRunStore((s) => s.activeNodeId);
+  const pausedNodeId = useRunStore((s) => s.paused?.nodeId ?? null);
+  const breakpoints = useBreakpoints(macro?.id);
   const finishedRun = useRunStore((s) => s.finished);
   const recordActive = useRecordStore((s) => s.state.active);
   const batchSeq = useRecordStore((s) => s.batchSeq);
@@ -146,6 +150,21 @@ export function SimpleEditor() {
     return () => window.removeEventListener('mm:reveal-node', onReveal);
   }, []);
 
+  /* ---- Keep the step the debugger is paused at in view ---- */
+  useEffect(() => {
+    const focus = (id: string): void => {
+      window.setTimeout(() => {
+        document.querySelector(`[data-step-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' });
+      }, 30);
+    };
+    const onFocus = (ev: Event): void => focus((ev as CustomEvent<string>).detail);
+    // Also when this editor is opened while a run is already paused.
+    const current = useRunStore.getState().paused;
+    if (current) focus(current.nodeId);
+    window.addEventListener('mm:debug-focus', onFocus);
+    return () => window.removeEventListener('mm:debug-focus', onFocus);
+  }, []);
+
   /* ---- Clear drag indicators whenever a drag ends anywhere ---- */
   useEffect(() => {
     const clear = (): void => {
@@ -164,7 +183,8 @@ export function SimpleEditor() {
   if (!macro) return null;
 
   const runningHere = runInfo?.macroId === macro.id;
-  const runningId = runningHere ? activeNodeId : null;
+  const pausedId = runningHere ? pausedNodeId : null;
+  const runningId = runningHere && !pausedId ? activeNodeId : null;
   const failedNodeId =
     finishedRun && finishedRun.macroId === macro.id && finishedRun.result.status === 'error' ? (finishedRun.result.failedNodeId ?? null) : null;
 
@@ -323,6 +343,7 @@ export function SimpleEditor() {
     const color = actionColor(def);
     const selected = selectedIds.includes(action.id);
     const running = runningId === action.id;
+    const paused = pausedId === action.id;
     const failed = failedNodeId === action.id;
     const flashing = !!flash[action.id];
     const summary = safeSummary(def, action.params);
@@ -343,6 +364,7 @@ export function SimpleEditor() {
           'step-card',
           selected && 'is-selected',
           running && 'is-running',
+          paused && 'is-paused',
           failed && 'is-failed',
           flashing && 'is-new',
           !action.enabled && 'is-disabled',
@@ -367,6 +389,7 @@ export function SimpleEditor() {
         onDragOver={(e) => onCardDragOver(e, action.id)}
         onDrop={(e) => onCardDrop(e, action.id)}
       >
+        <BreakpointButton nodeId={action.id} active={breakpoints.includes(action.id)} />
         <span className="step-handle" title="Drag to reorder — drop before, after or into a branch">
           <GripVertical size={14} />
         </span>
@@ -410,6 +433,7 @@ export function SimpleEditor() {
                 running
               </span>
             )}
+            {paused && <span className="step-paused-tag">paused</span>}
             {failed && <span className="step-failed-tag">failed</span>}
           </div>
           <div className="step-summary" title={summary}>
@@ -492,7 +516,10 @@ export function SimpleEditor() {
   };
 
   function renderGroup(group: MacroGroup, members: FlowNode[], slot: SlotRef | null, opts: { unlinked?: boolean }): ReactNode {
-    const collapsed = !!group.collapsedSimple;
+    // A collapsed group opens while the debugger is paused inside it.
+    const memberIds = members.flatMap(collectSubtreeIds);
+    const collapsed = !!group.collapsedSimple && !(pausedId && memberIds.includes(pausedId));
+    const hiddenBreakpoints = collapsed ? memberIds.filter((id) => breakpoints.includes(id)).length : 0;
     const selected = selectedGroupId === group.id;
     return (
       <div
@@ -525,6 +552,7 @@ export function SimpleEditor() {
           <span className="group-count">
             {pluralize(members.length, 'step')}
             {collapsed ? ' hidden' : ''}
+            {hiddenBreakpoints > 0 && ` · ${pluralize(hiddenBreakpoints, 'breakpoint')}`}
           </span>
           <span className="group-spacer" />
           <button

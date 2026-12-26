@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  Bug,
   Check,
   CircleDot,
   Copy,
@@ -20,6 +21,7 @@ import {
   Workflow
 } from 'lucide-react';
 import { confirmAction, toast, useAppStore } from '../../stores/appStore';
+import { startEditorRun } from '../../stores/debugStore';
 import { useEditorStore } from '../../stores/editorStore';
 import { useRecordStore } from '../../stores/recordStore';
 import { useRunStore } from '../../stores/runStore';
@@ -76,7 +78,7 @@ export function EditorHeader() {
 
   const runInfo = useRunStore((s) => s.info);
   const runStarting = useRunStore((s) => s.starting);
-  const startRun = useRunStore((s) => s.startRun);
+  const paused = useRunStore((s) => s.paused);
   const stopRun = useRunStore((s) => s.stopRun);
   const panelOpen = useRunStore((s) => s.panelOpen);
   const setPanelOpen = useRunStore((s) => s.setPanelOpen);
@@ -108,10 +110,6 @@ export function EditorHeader() {
     setLeaving(true);
     await leaveEditor();
     setLeaving(false);
-  };
-
-  const start = (runMode: 'dry' | 'real'): void => {
-    void startRun({ macroId: macro.id, macro: useEditorStore.getState().macro ?? macro, mode: runMode, source: 'editor' });
   };
 
   const handleRecord = async (): Promise<void> => {
@@ -225,7 +223,7 @@ export function EditorHeader() {
         <>
           <span className="run-live-chip" title="A macro is running">
             <span className={cx('live-dot', runInfo.mode === 'dry' ? 'dry' : 'live')} />
-            {runningThis ? (runInfo.mode === 'dry' ? 'Dry run' : 'Live run') : 'Other macro'}
+            {paused ? 'Paused' : runningThis ? (runInfo.mode === 'dry' ? 'Dry run' : 'Live run') : 'Other macro'}
           </span>
           <button className="btn btn-danger" onClick={() => void stopRun()} title="Stop the running macro (F8)">
             <Square size={13} fill="currentColor" />
@@ -234,11 +232,20 @@ export function EditorHeader() {
         </>
       ) : (
         <>
-          <button className="btn" onClick={() => start('dry')} disabled={runStarting || recording} title="Dry run — simulates input and logs every step without sending real mouse or keyboard events">
+          <button
+            className="btn"
+            onClick={() => startEditorRun('dry', { pauseAtStart: true })}
+            disabled={runStarting || recording}
+            title="Debug — a dry run that waits before the first step so you can go through the macro step by step (F10)"
+          >
+            <Bug size={14} />
+            Debug
+          </button>
+          <button className="btn" onClick={() => startEditorRun('dry')} disabled={runStarting || recording} title="Dry run — simulates input and logs every step without sending real mouse or keyboard events">
             <FlaskConical size={14} />
             Dry run
           </button>
-          <button className="btn btn-primary" onClick={() => start('real')} disabled={runStarting || recording} title="Live run — sends real mouse & keyboard input. Press F8 to stop.">
+          <button className="btn btn-primary" onClick={() => startEditorRun('real')} disabled={runStarting || recording} title="Live run — sends real mouse & keyboard input. Press F8 to stop.">
             {runStarting ? <LoaderCircle size={14} className="spin" /> : <Play size={14} fill="currentColor" />}
             Run
           </button>
@@ -250,7 +257,13 @@ export function EditorHeader() {
         trigger={<MoreHorizontal size={16} />}
         menuWidth={210}
         items={[
-          { label: 'Export .mmacro', icon: <FileUp size={14} />, onClick: () => void exportMacros([useEditorStore.getState().macro ?? macro]) },
+          {
+            label: 'Debug as live run',
+            icon: <Bug size={14} />,
+            disabled: anyRun || runStarting || recording,
+            onClick: () => startEditorRun('real', { pauseAtStart: true })
+          },
+          { label: 'Export .mmacro', separatorBefore: true, icon: <FileUp size={14} />, onClick: () => void exportMacros([useEditorStore.getState().macro ?? macro]) },
           { label: 'Duplicate macro', icon: <Copy size={14} />, onClick: () => void handleDuplicate() },
           { label: 'Delete macro', icon: <Trash2 size={14} />, danger: true, separatorBefore: true, onClick: askDeleteMacro }
         ]}

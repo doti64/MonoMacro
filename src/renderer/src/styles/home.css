@@ -892,7 +892,7 @@
   display: flex;
   align-items: center;
   gap: 11px;
-  min-width: 480px;
+  min-width: 620px;
   max-width: calc(100% - 290px);
   padding: 9px 12px 9px 14px;
   background: var(--panel-2);

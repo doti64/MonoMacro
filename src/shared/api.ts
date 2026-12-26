@@ -3,9 +3,10 @@
  * renderer. Keep this file free of Node / Electron / DOM imports.
  */
 import type { NewMacroInput } from '@core/factory';
+import type { PauseInfo, ResumeCommand } from '@core/engine/debugger';
 import type { RunResult } from '@core/engine/engine';
 import type { RecordedStep } from '@core/recorder';
-import type { Folder, LogLevel, Macro } from '@core/types';
+import type { Folder, LogLevel, Macro, Vec2 } from '@core/types';
 
 export type ThemeMode = 'dark' | 'light';
 
@@ -46,7 +47,23 @@ export interface RunRequest {
   macro?: Macro;
   mode: RunMode;
   source: RunSource;
+  debug?: {
+    /** Step ids to pause at. */
+    breakpoints: string[];
+    /** Pause before the first step. */
+    pauseAtStart?: boolean;
+  };
 }
+
+/** A run that is held before a step. */
+export interface PausedState extends PauseInfo {
+  /** Run time so far, pauses excluded. */
+  elapsedMs: number;
+  /** Cursor position (simulated in dry runs). null until it is known. */
+  cursor: Vec2 | null;
+}
+
+export type DebugCommand = ResumeCommand | { type: 'pause' };
 
 export interface ActiveRunInfo {
   runId: string;
@@ -61,6 +78,10 @@ export type RunStreamEvent =
   | ({ type: 'started' } & ActiveRunInfo)
   | { type: 'node'; runId: string; nodeId: string; phase: 'enter' | 'exit' }
   | { type: 'log'; runId: string; level: LogLevel; message: string; nodeId?: string; elapsedMs: number }
+  /** Sent when a run pauses, and again once the cursor position is known. */
+  | { type: 'paused'; runId: string; state: PausedState }
+  /** `pausedMs` is the total time the run has spent paused. */
+  | { type: 'resumed'; runId: string; stepping: boolean; pausedMs: number }
   | {
       type: 'finished';
       runId: string;
@@ -111,7 +132,7 @@ export interface ExportResult {
 }
 
 export interface HotkeyEvent {
-  action: 'stop' | 'run';
+  action: 'stop' | 'run' | 'pause' | 'step' | 'step-over';
 }
 
 export interface AppInfo {
@@ -173,10 +194,16 @@ export interface MonoMacroApi {
     importMacros(): Promise<ImportResult>;
     /** One macro → save-file dialog; several macros → pick a folder and write one file per macro. */
     exportMacros(macros: Macro[]): Promise<ExportResult>;
+    /** Asks where to save a run log and writes it as a UTF-8 text file. */
+    saveLog(suggestedName: string, text: string): Promise<ExportResult>;
   };
   run: {
     start(req: RunRequest): Promise<RunStartResult>;
     stop(): Promise<void>;
+    /** Pauses, continues or steps the active run. */
+    debug(command: DebugCommand): Promise<void>;
+    /** Replaces the breakpoints of the active run. */
+    setBreakpoints(ids: string[]): Promise<void>;
     getActive(): Promise<ActiveRunInfo | null>;
     onEvent(cb: (e: RunStreamEvent) => void): Unsubscribe;
   };
@@ -217,8 +244,11 @@ export const IPC = {
   settingsUpdate: 'settings:update',
   filesImport: 'files:import',
   filesExport: 'files:export',
+  filesSaveLog: 'files:save-log',
   runStart: 'run:start',
   runStop: 'run:stop',
+  runDebug: 'run:debug',
+  runBreakpoints: 'run:breakpoints',
   runActive: 'run:active',
   runEvent: 'run:event',
   recordStart: 'record:start',

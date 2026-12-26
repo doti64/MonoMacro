@@ -11,23 +11,29 @@ import { listActions, registerBuiltinActions } from '@core/actions';
 import { computeAutoLayout } from '@core/layout';
 import {
   ENTRY_SLOT,
+  flatOrder,
+  parseFlow,
   type SlotRef
 } from '@core/flow';
 import {
   addUnlinkedAction,
   appendToEntry,
+  copyBlocks,
   createAction,
   duplicateNodes,
   groupActions,
   insertNewAction,
   moveNode,
+  pasteBlocks,
   removeNodes,
   setActionPositions,
   setView,
+  shiftNode,
   updateAction,
   updateGroup,
   ungroup,
-  type InsertTarget
+  type InsertTarget,
+  type StepClip
 } from '@core/ops';
 import type { RecordedStep } from '@core/recorder';
 import { getDef } from '@core/flow';
@@ -95,6 +101,13 @@ interface EditorState {
   addUnlinked: (type: string, pos: Vec2) => string | null;
   addRecordedSteps: (steps: RecordedStep[]) => void;
   duplicateSelection: (ids?: string[]) => void;
+  /** Copies the selected steps; returns how many (nested steps included). */
+  copySelection: () => number;
+  /** Pastes copied steps after the selection, or into the library target. Returns how many. */
+  pasteSteps: () => number;
+  selectAll: () => void;
+  /** Moves the selected step up / down within its chain. */
+  shiftSelected: (delta: -1 | 1) => void;
   deleteNodes: (ids: string[]) => void;
   moveNodeTo: (nodeId: string, target: InsertTarget) => void;
   updateView: (patch: Partial<AdvancedView>) => void;
@@ -112,6 +125,8 @@ interface EditorState {
 let loadToken = 0;
 let savingPromise: Promise<boolean> | null = null;
 let saveAgainRequested = false;
+/** Copied steps; kept across macros so steps can be pasted into another one. */
+let clip: StepClip | null = null;
 
 export const useEditorStore = create<EditorState>((set, get) => {
   const pruneState = (next: Macro, state: EditorState): Partial<EditorState> => {
@@ -424,6 +439,46 @@ export const useEditorStore = create<EditorState>((set, get) => {
         set({ selectedIds: newIds, selectedGroupId: null });
         get().pulseFlash(newIds);
       }
+    },
+
+    copySelection() {
+      const state = get();
+      if (!state.macro || state.selectedIds.length === 0) return 0;
+      clip = copyBlocks(state.macro, state.selectedIds);
+      return clip.actions.length;
+    },
+
+    pasteSteps() {
+      const state = get();
+      const source = clip;
+      if (!state.macro || !source || source.blocks.length === 0) return 0;
+      const last = flatOrder(parseFlow(state.macro)).filter((id) => state.selectedIds.includes(id)).pop();
+      const target: InsertTarget = last ? { kind: 'after', nodeId: last } : { kind: 'slot', slot: state.addTarget, index: Number.MAX_SAFE_INTEGER };
+      let newIds: string[] = [];
+      get().mutate((macro) => {
+        const res = pasteBlocks(macro, source, target, { x: 36, y: 36 });
+        newIds = res.newIds;
+        if (newIds.length === 0 || state.mode === 'advanced') return res.macro;
+        const layout = computeAutoLayout(res.macro);
+        const positions: Record<string, Vec2> = {};
+        for (const id of res.allIds) if (layout[id]) positions[id] = layout[id];
+        return setActionPositions(res.macro, positions);
+      });
+      if (newIds.length === 0) return 0;
+      set({ selectedIds: newIds, selectedGroupId: null });
+      get().pulseFlash(newIds);
+      return source.actions.length;
+    },
+
+    selectAll() {
+      const macro = get().macro;
+      if (macro) get().setSelection(macro.actions.map((a) => a.id));
+    },
+
+    shiftSelected(delta) {
+      const { macro, selectedIds } = get();
+      if (!macro || selectedIds.length !== 1) return;
+      get().mutate((m) => shiftNode(m, selectedIds[0], delta));
     },
 
     deleteNodes(ids) {

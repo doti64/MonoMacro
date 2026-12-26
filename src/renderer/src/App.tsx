@@ -6,6 +6,7 @@
 import { useEffect, useRef } from 'react';
 import { LoaderCircle, TriangleAlert } from 'lucide-react';
 import { toast, useAppStore } from './stores/appStore';
+import { handleDebugHotkey, sendDebugCommand, startEditorRun } from './stores/debugStore';
 import { useEditorStore } from './stores/editorStore';
 import { useRecordStore } from './stores/recordStore';
 import { useRunStore } from './stores/runStore';
@@ -60,7 +61,7 @@ export default function App() {
     void useAppStore.getState().bootstrap();
   }, []);
 
-  /* ---- Global hotkeys (F8 stop, F9 run live) ---- */
+  /* ---- Global hotkeys (F8 stop, F9 run live / continue, F7 + F10 debugger) ---- */
   useEffect(() => {
     return window.monomacro.onHotkey((ev) => {
       if (ev.action === 'stop') {
@@ -68,7 +69,15 @@ export default function App() {
         if (useRecordStore.getState().state.active) void useRecordStore.getState().stopRecording();
         return;
       }
+      if (ev.action === 'pause' || ev.action === 'step' || ev.action === 'step-over') {
+        handleDebugHotkey(ev.action, false);
+        return;
+      }
       if (ev.action === 'run') {
+        if (useRunStore.getState().paused) {
+          sendDebugCommand({ type: 'continue' });
+          return;
+        }
         const app = useAppStore.getState();
         const ed = useEditorStore.getState();
         if (useRunStore.getState().info) {
@@ -83,8 +92,7 @@ export default function App() {
           toast('info', 'Nothing to run', 'Open a macro in the editor first — F9 runs the macro open in the editor live.');
           return;
         }
-        const macro = ed.macro;
-        void useRunStore.getState().startRun({ macroId: macro.id, macro, mode: 'real', source: 'hotkey' });
+        startEditorRun('real', { source: 'hotkey' });
       }
     });
   }, []);

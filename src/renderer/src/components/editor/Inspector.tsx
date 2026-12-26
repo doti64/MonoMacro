@@ -9,6 +9,8 @@ import { useMemo, useState, type CSSProperties, type KeyboardEvent, type ReactNo
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowRightToLine,
+  Bug,
   Check,
   Copy,
   FolderClosed,
@@ -28,11 +30,14 @@ import { estimateLabel, validateActionInstance, validateMacro, type MacroIssue }
 import { normalizeTag } from '@core/util';
 import type { ActionDefinition, ActionInstance, Macro, MacroGroup, Params } from '@core/types';
 import { useAppStore } from '../../stores/appStore';
+import { sendDebugCommand, useBreakpoints, useDebugStore } from '../../stores/debugStore';
 import { useEditorStore } from '../../stores/editorStore';
+import { useRunStore } from '../../stores/runStore';
 import { requestDeleteGroup, requestDeleteNodes, revealNode, toggleActionEnabled } from '../../stores/editorActions';
 import { cx, fullDate, relativeTime } from '../../utils/format';
 import { ActionGlyph, MacroGlyph, actionColor, portColor } from '../../utils/icons';
 import { NumberInput } from '../common/NumberInput';
+import { BreakpointButton } from './BreakpointButton';
 import { ParamForm } from './ParamForm';
 
 /* -------------------------------------------------------------------------- */
@@ -85,6 +90,8 @@ function ActionInspector({ macro, action }: { macro: Macro; action: ActionInstan
   const color = actionColor(def);
   const summary = safeSummary(def, action.params);
   const nested = nestedPorts(def);
+  const hasBreakpoint = useBreakpoints(macro.id).includes(action.id);
+  const pausedHere = useRunStore((s) => !!s.paused && s.info?.macroId === macro.id);
 
   const commitField = (patch: Partial<ActionInstance>, history = false): void => {
     useEditorStore.getState().mutate((m) => updateAction(m, action.id, patch), { history });
@@ -104,6 +111,7 @@ function ActionInspector({ macro, action }: { macro: Macro; action: ActionInstan
             <code>{action.id}</code>
           </div>
         </div>
+        <BreakpointButton nodeId={action.id} active={hasBreakpoint} />
         <button
           type="button"
           className={cx('icon-btn', !action.enabled && 'insp-power-off')}
@@ -117,6 +125,13 @@ function ActionInspector({ macro, action }: { macro: Macro; action: ActionInstan
       <div className="insp-summary-line" title={summary}>
         {summary}
       </div>
+
+      {pausedHere && action.enabled && (
+        <button type="button" className="btn btn-sm insp-run-to" onClick={() => sendDebugCommand({ type: 'run-to', nodeId: action.id })} title="Continue the paused run until this step is about to run">
+          <ArrowRightToLine size={13} />
+          Run to this step
+        </button>
+      )}
 
       {!action.enabled && (
         <div className="insp-disabled-note">
@@ -424,6 +439,56 @@ function IssueRow({ issue }: { issue: MacroIssue }) {
   );
 }
 
+function BreakpointSection({ macro }: { macro: Macro }) {
+  const ids = useBreakpoints(macro.id);
+  const muted = useDebugStore((s) => s.muted);
+  const setMuted = useDebugStore((s) => s.setMuted);
+  const clear = useDebugStore((s) => s.clear);
+  const steps = macro.actions.filter((a) => ids.includes(a.id)).sort((a, b) => a.order - b.order);
+
+  return (
+    <InspSection
+      title="Breakpoints"
+      icon={<Bug size={12} />}
+      aside={
+        steps.length > 0 ? (
+          <button type="button" className="btn btn-xs btn-ghost" onClick={clear} title="Remove all breakpoints of this macro">
+            Clear all
+          </button>
+        ) : undefined
+      }
+    >
+      {steps.length === 0 ? (
+        <div className="field-help">Click the square on a step, or press B with steps selected. Runs started from the editor pause before that step.</div>
+      ) : (
+        <>
+          <div className="bp-list">
+            {steps.map((a) => {
+              const def = getDef(a.type);
+              return (
+                <div key={a.id} className="bp-row">
+                  <BreakpointButton nodeId={a.id} active />
+                  <button type="button" className="bp-row-main" onClick={() => revealNode(a.id)} title="Show this step">
+                    <span className="bp-row-title">{a.label?.trim() || def.title}</span>
+                    <span className="bp-row-sub">{safeSummary(def, a.params)}</span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          <div className="insp-switch-row">
+            <div>
+              <div className="insp-switch-title">Ignore breakpoints</div>
+              <div className="field-help">Keeps them in place, but runs do not pause.</div>
+            </div>
+            <Switch checked={muted} onChange={setMuted} label="Ignore breakpoints" />
+          </div>
+        </>
+      )}
+    </InspSection>
+  );
+}
+
 function MacroPanel({ macro }: { macro: Macro }) {
   const folders = useAppStore((s) => s.folders);
   const beginGesture = useEditorStore((s) => s.beginGesture);
@@ -669,6 +734,8 @@ function MacroPanel({ macro }: { macro: Macro }) {
           </div>
         )}
       </InspSection>
+
+      <BreakpointSection macro={macro} />
 
       <InspSection title="Statistics">
         <div className="insp-stats">

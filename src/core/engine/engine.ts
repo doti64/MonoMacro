@@ -11,12 +11,15 @@ import { normalizeCondition, parseHexColor, type Condition } from '../conditions
 import { getDef, outgoingConnection, primaryPort } from '../flow';
 import type { ActionContext, ActionDefinition, ActionInstance, EngineHost, Macro } from '../types';
 import { clamp, createAbortError, isAbortError, toNumber, toStr } from '../util';
+import type { LoopFrame, MacroDebugger } from './debugger';
 
 registerBuiltinActions();
 
 export interface EngineOptions {
   /** Hard safety limit on executed steps (protects against accidental endless loops). */
   maxSteps?: number;
+  /** Pauses the run at breakpoints and while stepping. */
+  debug?: MacroDebugger;
 }
 
 export interface RunResult {
@@ -47,7 +50,11 @@ function hex2(n: number): string {
 export class MacroEngine {
   private readonly byId: Map<string, ActionInstance>;
   private readonly maxSteps: number;
+  private readonly debug: MacroDebugger | null;
   private steps = 0;
+  private repeatIndex = 0;
+  /** Loops currently being executed, outermost first. */
+  private readonly loops: LoopFrame[] = [];
 
   constructor(
     private readonly macro: Macro,
@@ -56,6 +63,7 @@ export class MacroEngine {
   ) {
     this.byId = new Map(macro.actions.map((a) => [a.id, a]));
     this.maxSteps = options.maxSteps ?? 2_000_000;
+    this.debug = options.debug ?? null;
   }
 
   private get stopped(): boolean {
@@ -94,6 +102,7 @@ export class MacroEngine {
         for (;;) {
           this.checkAbort();
           repeats += 1;
+          this.repeatIndex = repeats;
           const sig = await this.runChain(entry, 0);
           if (sig === 'stop') break;
           if (repeatDelay > 0) await this.sleep(repeatDelay);
@@ -102,6 +111,7 @@ export class MacroEngine {
         for (let r = 1; r <= repeat; r++) {
           this.checkAbort();
           repeats += 1;
+          this.repeatIndex = repeats;
           const sig = await this.runChain(entry, 0);
           if (sig === 'stop') break;
           if (r < repeat && repeatDelay > 0) await this.sleep(repeatDelay);
@@ -151,6 +161,14 @@ export class MacroEngine {
         continue;
       }
 
+      if (this.debug) {
+        await this.debug.beforeStep(
+          { nodeId: action.id, depth, step: this.steps + 1, repeat: this.repeatIndex, loops: this.loops.map((l) => ({ ...l })) },
+          this.host.signal
+        );
+        this.checkAbort();
+      }
+
       this.steps += 1;
       if (this.steps > this.maxSteps) {
         throw new EngineError(`Step limit exceeded (${this.maxSteps.toLocaleString('en-US')} steps). The macro may be stuck in an endless loop.`, action.id);
@@ -191,9 +209,12 @@ export class MacroEngine {
         case 'loop': {
           this.emitNode(action.id, 'enter');
           let signal: FlowSignal = 'normal';
+          const frame: LoopFrame = { nodeId: action.id, iteration: 0, total: null };
+          this.loops.push(frame);
           try {
-            signal = await this.execLoop(action, depth);
+            signal = await this.execLoop(action, depth, frame);
           } finally {
+            this.loops.pop();
             this.emitNode(action.id, 'exit');
           }
           if (signal === 'stop') return 'stop';
@@ -209,7 +230,7 @@ export class MacroEngine {
     return 'normal';
   }
 
-  private async execLoop(action: ActionInstance, depth: number): Promise<'normal' | 'stop'> {
+  private async execLoop(action: ActionInstance, depth: number, frame: LoopFrame): Promise<'normal' | 'stop'> {
     const p = action.params;
     const mode = toStr(p.mode, 'count');
     const interval = clamp(Math.round(toNumber(p.intervalMs, 0)), 0, 600_000);
@@ -225,8 +246,10 @@ export class MacroEngine {
 
     if (mode === 'count') {
       const count = clamp(Math.round(toNumber(p.count, 0)), 0, 1_000_000);
+      frame.total = count;
       for (let i = 1; i <= count; i++) {
         this.checkAbort();
+        frame.iteration = i;
         const sig = await this.runChain(bodyStart, depth + 1);
         if (sig === 'stop') return 'stop';
         if (sig === 'break') break;
@@ -249,6 +272,7 @@ export class MacroEngine {
         if (iterations > maxIter) {
           throw new EngineError(`Loop safety limit reached (${maxIter.toLocaleString('en-US')} iterations) at ${cond.detail}.`, action.id);
         }
+        frame.iteration = iterations;
         const sig = await this.runChain(bodyStart, depth + 1);
         if (sig === 'stop') return 'stop';
         if (sig === 'break') break;
@@ -260,6 +284,7 @@ export class MacroEngine {
     // Infinite loop: runs until "Exit loop", "End macro", the step limit or the user stops it.
     for (;;) {
       this.checkAbort();
+      frame.iteration += 1;
       const sig = await this.runChain(bodyStart, depth + 1);
       if (sig === 'stop') return 'stop';
       if (sig === 'break') break;

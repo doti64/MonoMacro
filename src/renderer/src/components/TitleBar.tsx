@@ -12,6 +12,7 @@ export function TitleBar() {
   const openSettings = useAppStore((s) => s.openSettings);
   const macroName = useEditorStore((s) => (screen.name === 'editor' ? s.macro?.name : null));
   const runInfo = useRunStore((s) => s.info);
+  const paused = useRunStore((s) => !!s.paused);
   const recording = useRecordStore((s) => s.state.active);
 
   const okCount = backend ? [backend.input.ok, backend.screen.ok, backend.recorder.ok].filter(Boolean).length : 0;
@@ -40,8 +41,9 @@ export function TitleBar() {
       <div className="titlebar-status">
         {runInfo && (
           <span className={cx('status-chip', runInfo.mode === 'dry' ? 'chip-dry' : 'chip-live')}>
-            <Radio size={11} className="pulse" />
+            <Radio size={11} className={paused ? undefined : 'pulse'} />
             {runInfo.mode === 'dry' ? 'DRY RUN' : 'LIVE RUN'}
+            {paused && ' · PAUSED'}
           </span>
         )}
         {recording && (

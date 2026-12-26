@@ -20,6 +20,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  ArrowRightToLine,
   ChevronDown,
   ChevronUp,
   Copy,
@@ -33,6 +34,7 @@ import {
   Minus,
   Plus,
   Power,
+  Square,
   Trash2,
   Ungroup,
   Unlink,
@@ -44,11 +46,13 @@ import { NODE_WIDTH, boundingBox, computeAutoLayout, inputPosition, nodeBounds, 
 import { canConnect, connectPorts, disconnectConnection, setActionPositions, updateAction } from '@core/ops';
 import type { ActionDefinition, ActionInstance, AdvancedView, Params, Vec2 } from '@core/types';
 import { toast, useAppStore } from '../../stores/appStore';
+import { sendDebugCommand, useBreakpoints, useDebugStore } from '../../stores/debugStore';
 import { useEditorStore } from '../../stores/editorStore';
 import { requestDeleteNodes, toggleActionEnabled } from '../../stores/editorActions';
 import { useRunStore } from '../../stores/runStore';
 import { cx } from '../../utils/format';
 import { ActionGlyph, actionColor, portColor } from '../../utils/icons';
+import { BreakpointButton } from './BreakpointButton';
 
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 2.5;
@@ -126,6 +130,8 @@ export function AdvancedEditor() {
   const updateSettings = useAppStore((s) => s.updateSettings);
   const runInfo = useRunStore((s) => s.info);
   const activeNodeId = useRunStore((s) => s.activeNodeId);
+  const pausedNodeId = useRunStore((s) => s.paused?.nodeId ?? null);
+  const breakpoints = useBreakpoints(macro?.id);
   const finishedRun = useRunStore((s) => s.finished);
 
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -219,6 +225,32 @@ export function AdvancedEditor() {
     };
     window.addEventListener('mm:reveal-node', onReveal);
     return () => window.removeEventListener('mm:reveal-node', onReveal);
+  }, []);
+
+  /* ---- Bring the step the debugger is paused at into view (without storing the view) ---- */
+  useEffect(() => {
+    const focus = (id: string): void => {
+      const a = useEditorStore.getState().macro?.actions.find((x) => x.id === id);
+      const el = canvasRef.current;
+      if (!a || !el || dragRef.current || panRef.current || connectingRef.current) return;
+      const v = viewRef.current;
+      const b = nodeBounds(a);
+      const left = b.x * v.zoom + v.panX;
+      const top = b.y * v.zoom + v.panY;
+      const visible = left >= 0 && top >= 0 && left + b.width * v.zoom <= el.clientWidth && top + b.height * v.zoom <= el.clientHeight;
+      if (visible) return;
+      applyView({
+        panX: el.clientWidth / 2 - (b.x + b.width / 2) * v.zoom,
+        panY: el.clientHeight / 2 - (b.y + b.height / 2) * v.zoom,
+        zoom: v.zoom
+      });
+    };
+    const onFocus = (ev: Event): void => focus((ev as CustomEvent<string>).detail);
+    // Also when this editor is opened while a run is already paused.
+    const current = useRunStore.getState().paused;
+    if (current) focus(current.nodeId);
+    window.addEventListener('mm:debug-focus', onFocus);
+    return () => window.removeEventListener('mm:debug-focus', onFocus);
   }, []);
 
   /* ---- Context menu: close on outside press / Escape / blur ---- */
@@ -321,7 +353,8 @@ export function AdvancedEditor() {
   if (!macro) return null;
 
   const runningHere = runInfo?.macroId === macro.id;
-  const runningId = runningHere ? activeNodeId : null;
+  const pausedId = runningHere ? pausedNodeId : null;
+  const runningId = runningHere && !pausedId ? activeNodeId : null;
   const failedNodeId =
     finishedRun && finishedRun.macroId === macro.id && finishedRun.result.status === 'error' ? (finishedRun.result.failedNodeId ?? null) : null;
 
@@ -716,6 +749,19 @@ export function AdvancedEditor() {
       }
       ctxItems.push({ sep: true });
       ctxItems.push({
+        label: breakpoints.includes(action.id) ? 'Remove breakpoint' : 'Set breakpoint',
+        icon: <Square size={14} />,
+        hint: 'B',
+        onClick: () => useDebugStore.getState().toggle([action.id])
+      });
+      if (pausedId) {
+        ctxItems.push({
+          label: 'Run to this step',
+          icon: <ArrowRightToLine size={14} />,
+          onClick: () => sendDebugCommand({ type: 'run-to', nodeId: action.id })
+        });
+      }
+      ctxItems.push({
         label: action.enabled ? 'Disable step' : 'Enable step',
         icon: <Power size={14} />,
         onClick: () => toggleActionEnabled(action.id)
@@ -846,6 +892,7 @@ export function AdvancedEditor() {
             const color = actionColor(def);
             const selected = selectedIds.includes(action.id);
             const running = runningId === action.id;
+            const paused = pausedId === action.id;
             const failed = failedNodeId === action.id;
             const flashing = !!flash[action.id];
             const targetOk = connecting?.hoverId === action.id;
@@ -871,6 +918,7 @@ export function AdvancedEditor() {
                   'adv-node',
                   selected && 'is-selected',
                   running && 'is-running',
+                  paused && 'is-paused',
                   failed && 'is-failed',
                   flashing && 'is-new',
                   !action.enabled && 'is-disabled',
@@ -896,6 +944,8 @@ export function AdvancedEditor() {
                   </span>
                   {group && <span className="adv-node-groupdot" style={{ background: group.color }} title={`Group: ${group.title}`} />}
                   {running && <span className="adv-node-live live-dot" title="Running" />}
+                  {paused && <span className="step-paused-tag">paused</span>}
+                  <BreakpointButton nodeId={action.id} active={breakpoints.includes(action.id)} />
                   <button
                     type="button"
                     className="adv-node-collapse"

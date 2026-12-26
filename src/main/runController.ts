@@ -8,11 +8,13 @@
 import { randomUUID } from 'node:crypto';
 import { clipboard, shell } from 'electron';
 import { registerBuiltinActions } from '@core/actions';
+import { MacroDebugger } from '@core/engine/debugger';
 import { runMacro, type RunResult } from '@core/engine/engine';
+import { parseCombo } from '@core/keys';
 import type { EngineEvent, EngineHost, InputSink, Macro, MouseButton, ScreenSource, SystemBridge, Vec2 } from '@core/types';
 import { createAbortError } from '@core/util';
 import { hasBlockingIssues, validateMacro } from '@core/validate';
-import type { ActiveRunInfo, RunRequest, RunStartResult, RunStreamEvent } from '@shared/api';
+import type { ActiveRunInfo, DebugCommand, PausedState, RunRequest, RunStartResult, RunStreamEvent } from '@shared/api';
 import type { WindowsInputBridge } from './backend/windowsBridge';
 import type { Store } from './store';
 
@@ -90,8 +92,23 @@ async function openTarget(target: string): Promise<void> {
   if (err) throw new Error(`Could not open "${target}": ${err}`);
 }
 
+/** True when a step of the macro presses `key` itself. */
+function macroUsesKey(macro: Macro, key: string): boolean {
+  return macro.actions.some((a) => typeof a.params.key === 'string' && parseCombo(a.params.key)?.key.name === key);
+}
+
+/** Which global debug hotkeys should currently be registered. */
+export interface DebugHotkeys {
+  /** F7 — pause / continue. */
+  pause: boolean;
+  /** F10 / Shift+F10 — step / step over. */
+  step: boolean;
+}
+
 interface ActiveRun {
   info: ActiveRunInfo;
+  macro: Macro;
+  debug: MacroDebugger;
   controller: AbortController;
   sim: SimulatedInput | null;
 }
@@ -102,7 +119,8 @@ export class RunController {
   constructor(
     private readonly store: Store,
     private readonly bridge: WindowsInputBridge,
-    private readonly send: (event: RunStreamEvent) => void
+    private readonly send: (event: RunStreamEvent) => void,
+    private readonly setHotkeys: (keys: DebugHotkeys) => void = () => undefined
   ) {}
 
   getActive(): ActiveRunInfo | null {
@@ -144,10 +162,63 @@ export class RunController {
     };
     const controller = new AbortController();
     const sim = req.mode === 'dry' ? new SimulatedInput() : null;
-    this.active = { info, controller, sim };
+    const startedAt = info.startedAt;
+    const debug: MacroDebugger = new MacroDebugger({
+      breakpoints: req.debug?.breakpoints,
+      pauseAtStart: req.debug?.pauseAtStart,
+      onPause: (pause) => {
+        const state: PausedState = { ...pause, elapsedMs: Date.now() - startedAt - debug.pausedMs, cursor: null };
+        this.send({ type: 'paused', runId: info.runId, state });
+        this.syncHotkeys();
+        // The cursor lookup may take a moment for real input; never hold the pause for it.
+        const at = debug.paused;
+        void (sim ?? this.bridge).cursorPos().then(
+          (cursor) => {
+            if (at && debug.paused === at) this.send({ type: 'paused', runId: info.runId, state: { ...state, cursor } });
+          },
+          () => undefined
+        );
+      },
+      onResume: () => {
+        this.send({ type: 'resumed', runId: info.runId, stepping: debug.stepping, pausedMs: debug.pausedMs });
+        this.syncHotkeys();
+      }
+    });
+    this.active = { info, macro, debug, controller, sim };
+    this.syncHotkeys();
     this.send({ type: 'started', ...info });
-    void this.execute(macro, info, controller, sim);
+    void this.execute(macro, info, controller, sim, debug);
     return { ok: true, runId: info.runId };
+  }
+
+  /** Pauses, continues or steps the active run. */
+  debug(command: DebugCommand): void {
+    const dbg = this.active?.debug;
+    if (!dbg) return;
+    if (command.type === 'pause') dbg.requestPause();
+    else dbg.resume(command);
+  }
+
+  setBreakpoints(ids: string[]): void {
+    this.active?.debug.setBreakpoints(ids);
+  }
+
+  /**
+   * Global hotkeys swallow the key for every other app, including input sent by
+   * the macro. They are therefore only held while useful, and never while a
+   * macro that presses the same key is running.
+   */
+  private syncHotkeys(): void {
+    const run = this.active;
+    if (!run) {
+      this.setHotkeys({ pause: false, step: false });
+      return;
+    }
+    const paused = run.debug.paused !== null;
+    this.setHotkeys({
+      pause: paused || (run.info.source !== 'home' && !macroUsesKey(run.macro, 'F7')),
+      step: paused || (run.debug.stepping && !macroUsesKey(run.macro, 'F10'))
+    });
   }
 
   /** Requests the active run to stop. Resolves immediately; `finished` arrives as an event. */
@@ -159,8 +230,10 @@ export class RunController {
     return this.active !== null;
   }
 
-  private async execute(macro: Macro, info: ActiveRunInfo, controller: AbortController, sim: SimulatedInput | null): Promise<void> {
-    const startedAt = Date.now();
+  private async execute(macro: Macro, info: ActiveRunInfo, controller: AbortController, sim: SimulatedInput | null, debug: MacroDebugger): Promise<void> {
+    const startedAt = info.startedAt;
+    /** Run time without the time spent paused in the debugger. */
+    const elapsed = (): number => Date.now() - startedAt - debug.pausedMs;
     const dry = info.mode === 'dry';
     const input: InputSink = sim ?? this.bridge;
     const screen: ScreenSource = {
@@ -170,10 +243,10 @@ export class RunController {
     const system: SystemBridge = dry
       ? {
           open: async (target) => {
-            this.send({ type: 'log', runId: info.runId, level: 'info', message: `Dry run: skipped opening "${target}"`, elapsedMs: Date.now() - startedAt });
+            this.send({ type: 'log', runId: info.runId, level: 'info', message: `Dry run: skipped opening "${target}"`, elapsedMs: elapsed() });
           },
           clipboardWrite: async (text) => {
-            this.send({ type: 'log', runId: info.runId, level: 'info', message: `Dry run: skipped copying ${text.length} character(s) to the clipboard`, elapsedMs: Date.now() - startedAt });
+            this.send({ type: 'log', runId: info.runId, level: 'info', message: `Dry run: skipped copying ${text.length} character(s) to the clipboard`, elapsedMs: elapsed() });
           }
         }
       : {
@@ -187,7 +260,7 @@ export class RunController {
       if (ev.type === 'node') {
         this.send({ type: 'node', runId: info.runId, nodeId: ev.nodeId, phase: ev.phase });
       } else {
-        this.send({ type: 'log', runId: info.runId, level: ev.level, message: ev.message, nodeId: ev.nodeId, elapsedMs: Date.now() - startedAt });
+        this.send({ type: 'log', runId: info.runId, level: ev.level, message: ev.message, nodeId: ev.nodeId, elapsedMs: elapsed() });
       }
     };
 
@@ -195,7 +268,7 @@ export class RunController {
       input,
       screen,
       system,
-      now: () => Date.now(),
+      now: () => Date.now() - debug.pausedMs,
       sleep: (ms, signal) => abortableSleep(ms, signal ?? controller.signal),
       rng: () => Math.random(),
       signal: controller.signal,
@@ -204,18 +277,19 @@ export class RunController {
 
     let result: RunResult;
     try {
-      result = await runMacro(macro, host);
+      result = await runMacro(macro, host, { debug });
     } catch (err) {
       result = {
         status: controller.signal.aborted ? 'stopped' : 'error',
         error: controller.signal.aborted ? undefined : err instanceof Error ? err.message : String(err),
-        durationMs: Date.now() - startedAt,
+        durationMs: elapsed(),
         steps: 0,
         repeats: 0
       };
     }
 
     this.active = null;
+    this.syncHotkeys();
     try {
       this.store.recordRun(info.macroId, result.status);
     } catch {

@@ -1,13 +1,21 @@
-import { CircleHelp, FileJson, GitBranch, ListTree, Workflow } from 'lucide-react';
+import { Bug, CircleHelp, FileJson, GitBranch, ListTree, Workflow } from 'lucide-react';
 import { useAppStore } from '../../stores/appStore';
 import { Modal } from '../common/Modal';
 
 const SHORTCUTS: Array<[string, string]> = [
   ['F8', 'Stop the running macro or the active recording (works globally)'],
-  ['F9', 'Run the macro open in the editor as a live run (works globally)'],
+  ['F9', 'Run the macro open in the editor as a live run, or continue a paused run (works globally)'],
+  ['F7', 'Pause or continue the run (works globally during editor runs)'],
+  ['F10', 'Step: run one instruction. Without a run, start debugging as a dry run'],
+  ['Shift + F10', 'Step over: run a step including everything nested in it'],
+  ['B', 'Set or remove a breakpoint on the selected steps'],
   ['Ctrl + S', 'Save the current macro immediately'],
   ['Ctrl + Z', 'Undo the last edit'],
   ['Ctrl + Y / Ctrl + Shift + Z', 'Redo the last undone edit'],
+  ['Ctrl + A', 'Select all steps'],
+  ['Ctrl + C / Ctrl + X', 'Copy or cut the selected steps'],
+  ['Ctrl + V', 'Paste steps after the selection, also into another macro'],
+  ['Alt + ↑ / Alt + ↓', 'Move the selected step up or down'],
   ['Ctrl + D', 'Duplicate the selected steps'],
   ['Delete / Backspace', 'Delete the selected steps (asks for confirmation)'],
   ['Esc', 'Clear the selection or cancel a connection drag']
@@ -78,6 +86,16 @@ export function HelpDialog() {
           </div>
           <p>
             A macro is a forest of chains: the entry chain starts at the top step and follows <code>Next</code> ports, while <code>Then</code>, <code>Else</code> and <code>Body</code> ports hold nested branches that belong to their block. Each port connects to at most one step, so execution order is always unambiguous. Chains that are not connected to the entry step are shown as <strong>unlinked</strong> and never run. Whole-macro repeats are configured in the inspector when no step is selected.
+          </p>
+        </section>
+
+        <section className="help-card">
+          <div className="help-card-head">
+            <Bug size={15} />
+            <span>Debugging</span>
+          </div>
+          <p>
+            Click the square on a step to set a breakpoint. Runs started from the editor pause <strong>before</strong> that step, and the debugger strip above the run log shows which step is next, the loop iteration and the cursor position. From there you can continue, step into branches or step over a whole block. In a live run, use the hotkeys instead of the buttons so the target window keeps the focus. Keys held by a “Hold key” step stay held while the run is paused. If the macro itself presses F7 or F10, that hotkey only works while the run is paused.
           </p>
         </section>
 

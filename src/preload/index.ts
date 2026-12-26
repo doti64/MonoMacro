@@ -9,6 +9,7 @@ import {
   type AppInfo,
   type AppSettings,
   type BackendStatus,
+  type DebugCommand,
   type ExportResult,
   type HotkeyEvent,
   type ImportResult,
@@ -86,11 +87,14 @@ const api: MonoMacroApi = {
   },
   files: {
     importMacros: () => invoke<ImportResult>(IPC.filesImport),
-    exportMacros: (macros: Macro[]) => invoke<ExportResult>(IPC.filesExport, macros)
+    exportMacros: (macros: Macro[]) => invoke<ExportResult>(IPC.filesExport, macros),
+    saveLog: (suggestedName: string, text: string) => invoke<ExportResult>(IPC.filesSaveLog, suggestedName, text)
   },
   run: {
     start: (req: RunRequest) => invoke<RunStartResult>(IPC.runStart, req),
     stop: () => invoke<void>(IPC.runStop),
+    debug: (command: DebugCommand) => invoke<void>(IPC.runDebug, command),
+    setBreakpoints: (ids: string[]) => invoke<void>(IPC.runBreakpoints, ids),
     getActive: () => invoke<ActiveRunInfo | null>(IPC.runActive),
     onEvent: (cb: (e: RunStreamEvent) => void) => subscribe<RunStreamEvent>(IPC.runEvent, cb)
   },
