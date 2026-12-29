@@ -1,0 +1,485 @@
+{
+  "format": "monomacro",
+  "version": 2,
+  "app": "MonoMacro 2.0.0",
+  "exportedAt": "2026-12-29T12:00:00.000Z",
+  "macro": {
+    "id": "m_teach_from_screen",
+    "name": "Teach from screen",
+    "description": "Learns an object that is visible on your main monitor. Set label, left, top, width and height, run the macro and show the object within 3 seconds. Run it again with other positions to improve the model. With an empty label, the screen is learned as background without objects. The model file contains these screenshots.",
+    "icon": "target",
+    "iconColor": "#e58fd0",
+    "tags": [
+      "recognition"
+    ],
+    "folderId": null,
+    "favorite": false,
+    "createdAt": "2026-12-29T12:00:00.000Z",
+    "updatedAt": "2026-12-29T12:00:00.000Z",
+    "settings": {
+      "repeat": 1,
+      "repeatDelayMs": 0
+    },
+    "actions": [
+      {
+        "id": "s1",
+        "type": "flow.if",
+        "params": {
+          "condition": {
+            "type": "expr",
+            "expression": "label != \"\" and (width < 8 or height < 8)"
+          }
+        },
+        "enabled": true,
+        "order": 0,
+        "pos": {
+          "x": 80,
+          "y": 80
+        },
+        "groupId": null
+      },
+      {
+        "id": "s2",
+        "type": "flow.log",
+        "params": {
+          "message": "",
+          "level": "warn"
+        },
+        "enabled": true,
+        "order": 1,
+        "pos": {
+          "x": 420,
+          "y": 220
+        },
+        "groupId": null,
+        "bindings": {
+          "message": "\"Set left, top, width and height of the object first.\""
+        }
+      },
+      {
+        "id": "s3",
+        "type": "flow.stop",
+        "params": {},
+        "enabled": true,
+        "order": 2,
+        "pos": {
+          "x": 420,
+          "y": 360
+        },
+        "groupId": null
+      },
+      {
+        "id": "s4",
+        "type": "flow.log",
+        "params": {
+          "message": "",
+          "level": "info"
+        },
+        "enabled": true,
+        "order": 3,
+        "pos": {
+          "x": 80,
+          "y": 500
+        },
+        "groupId": null,
+        "bindings": {
+          "message": "\"Show the screen to learn from. It is captured in 3 seconds.\""
+        }
+      },
+      {
+        "id": "s5",
+        "type": "flow.wait",
+        "params": {
+          "ms": 3000
+        },
+        "enabled": true,
+        "order": 4,
+        "pos": {
+          "x": 80,
+          "y": 640
+        },
+        "groupId": null
+      },
+      {
+        "id": "s6",
+        "type": "screen.capture",
+        "params": {
+          "area": "monitor",
+          "monitor": 1,
+          "result": "shot"
+        },
+        "enabled": true,
+        "order": 5,
+        "pos": {
+          "x": 80,
+          "y": 780
+        },
+        "groupId": null
+      },
+      {
+        "id": "s7",
+        "type": "file.exists",
+        "params": {
+          "what": "file",
+          "result": "known"
+        },
+        "enabled": true,
+        "order": 6,
+        "pos": {
+          "x": 80,
+          "y": 920
+        },
+        "groupId": null,
+        "bindings": {
+          "path": "folder + \"\\\\screen.mmvision\""
+        }
+      },
+      {
+        "id": "s8",
+        "type": "flow.if",
+        "params": {
+          "condition": {
+            "type": "expr",
+            "expression": "known"
+          }
+        },
+        "enabled": true,
+        "order": 7,
+        "pos": {
+          "x": 80,
+          "y": 1060
+        },
+        "groupId": null
+      },
+      {
+        "id": "s9",
+        "type": "vision.load",
+        "params": {
+          "model": "screen"
+        },
+        "enabled": true,
+        "order": 8,
+        "pos": {
+          "x": 420,
+          "y": 1200
+        },
+        "groupId": null,
+        "bindings": {
+          "path": "folder + \"\\\\screen.mmvision\""
+        }
+      },
+      {
+        "id": "s10",
+        "type": "vision.create",
+        "params": {
+          "model": "screen"
+        },
+        "enabled": true,
+        "order": 9,
+        "pos": {
+          "x": 420,
+          "y": 1340
+        },
+        "groupId": null
+      },
+      {
+        "id": "s11",
+        "type": "flow.if",
+        "params": {
+          "condition": {
+            "type": "expr",
+            "expression": "label == \"\""
+          }
+        },
+        "enabled": true,
+        "order": 10,
+        "pos": {
+          "x": 80,
+          "y": 1480
+        },
+        "groupId": null
+      },
+      {
+        "id": "s12",
+        "type": "vision.add",
+        "params": {
+          "model": "screen",
+          "image": [
+            "shot"
+          ],
+          "what": "background"
+        },
+        "enabled": true,
+        "order": 11,
+        "pos": {
+          "x": 420,
+          "y": 1620
+        },
+        "groupId": null
+      },
+      {
+        "id": "s13",
+        "type": "vision.add",
+        "params": {
+          "model": "screen",
+          "image": [
+            "shot"
+          ],
+          "what": "object",
+          "area": "region",
+          "surroundings": true
+        },
+        "enabled": true,
+        "order": 12,
+        "pos": {
+          "x": 420,
+          "y": 1760
+        },
+        "groupId": null,
+        "bindings": {
+          "label": "label",
+          "x": "left",
+          "y": "top",
+          "width": "width",
+          "height": "height"
+        }
+      },
+      {
+        "id": "s14",
+        "type": "vision.train",
+        "params": {
+          "model": "screen"
+        },
+        "enabled": true,
+        "order": 13,
+        "pos": {
+          "x": 80,
+          "y": 1900
+        },
+        "groupId": null
+      },
+      {
+        "id": "s15",
+        "type": "vision.save",
+        "params": {
+          "model": "screen",
+          "withImages": true,
+          "overwrite": true
+        },
+        "enabled": true,
+        "order": 14,
+        "pos": {
+          "x": 80,
+          "y": 2040
+        },
+        "groupId": null,
+        "bindings": {
+          "path": "folder + \"\\\\screen.mmvision\""
+        }
+      },
+      {
+        "id": "s16",
+        "type": "vision.detect",
+        "params": {
+          "model": "screen",
+          "image": [
+            "shot"
+          ],
+          "count": "n"
+        },
+        "enabled": true,
+        "order": 15,
+        "pos": {
+          "x": 80,
+          "y": 2180
+        },
+        "groupId": null
+      },
+      {
+        "id": "s17",
+        "type": "flow.log",
+        "params": {
+          "message": "",
+          "level": "success"
+        },
+        "enabled": true,
+        "order": 16,
+        "pos": {
+          "x": 80,
+          "y": 2320
+        },
+        "groupId": null,
+        "bindings": {
+          "message": "\"Saved. The model now finds \" + n + \" object(s) in this screenshot.\""
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "s1:true",
+        "from": "s1",
+        "fromPort": "true",
+        "to": "s2"
+      },
+      {
+        "id": "s2:out",
+        "from": "s2",
+        "fromPort": "out",
+        "to": "s3"
+      },
+      {
+        "id": "s1:out",
+        "from": "s1",
+        "fromPort": "out",
+        "to": "s4"
+      },
+      {
+        "id": "s4:out",
+        "from": "s4",
+        "fromPort": "out",
+        "to": "s5"
+      },
+      {
+        "id": "s5:out",
+        "from": "s5",
+        "fromPort": "out",
+        "to": "s6"
+      },
+      {
+        "id": "s6:out",
+        "from": "s6",
+        "fromPort": "out",
+        "to": "s7"
+      },
+      {
+        "id": "s7:out",
+        "from": "s7",
+        "fromPort": "out",
+        "to": "s8"
+      },
+      {
+        "id": "s8:true",
+        "from": "s8",
+        "fromPort": "true",
+        "to": "s9"
+      },
+      {
+        "id": "s8:false",
+        "from": "s8",
+        "fromPort": "false",
+        "to": "s10"
+      },
+      {
+        "id": "s8:out",
+        "from": "s8",
+        "fromPort": "out",
+        "to": "s11"
+      },
+      {
+        "id": "s11:true",
+        "from": "s11",
+        "fromPort": "true",
+        "to": "s12"
+      },
+      {
+        "id": "s11:false",
+        "from": "s11",
+        "fromPort": "false",
+        "to": "s13"
+      },
+      {
+        "id": "s11:out",
+        "from": "s11",
+        "fromPort": "out",
+        "to": "s14"
+      },
+      {
+        "id": "s14:out",
+        "from": "s14",
+        "fromPort": "out",
+        "to": "s15"
+      },
+      {
+        "id": "s15:out",
+        "from": "s15",
+        "fromPort": "out",
+        "to": "s16"
+      },
+      {
+        "id": "s16:out",
+        "from": "s16",
+        "fromPort": "out",
+        "to": "s17"
+      }
+    ],
+    "groups": [],
+    "variables": [
+      {
+        "id": "v_folder",
+        "name": "folder",
+        "type": "text",
+        "value": "C:\\MonoMacro\\Models",
+        "description": "Allow full access to it under Settings > File access"
+      },
+      {
+        "id": "v_label",
+        "name": "label",
+        "type": "text",
+        "value": "button",
+        "description": "Name of the object, or empty for background"
+      },
+      {
+        "id": "v_left",
+        "name": "left",
+        "type": "number",
+        "value": 0,
+        "description": ""
+      },
+      {
+        "id": "v_top",
+        "name": "top",
+        "type": "number",
+        "value": 0,
+        "description": ""
+      },
+      {
+        "id": "v_width",
+        "name": "width",
+        "type": "number",
+        "value": 0,
+        "description": ""
+      },
+      {
+        "id": "v_height",
+        "name": "height",
+        "type": "number",
+        "value": 0,
+        "description": ""
+      },
+      {
+        "id": "v_shot",
+        "name": "shot",
+        "type": "image",
+        "value": "",
+        "description": ""
+      },
+      {
+        "id": "v_known",
+        "name": "known",
+        "type": "boolean",
+        "value": false,
+        "description": ""
+      },
+      {
+        "id": "v_n",
+        "name": "n",
+        "type": "number",
+        "value": 0,
+        "description": ""
+      }
+    ],
+    "operations": [],
+    "scripts": [],
+    "assets": []
+  }
+}

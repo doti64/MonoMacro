@@ -3,14 +3,9 @@ import { ACCENT_PRESETS } from '@shared/api';
 import { toast, useAppStore } from '../../stores/appStore';
 import { cx } from '../../utils/format';
 import { Modal } from '../common/Modal';
+import { Switch } from '../common/Switch';
 import { AccessSettings } from './AccessSettings';
 import { WebhookSettings } from './WebhookSettings';
-
-function Switch({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: string }) {
-  return <button type="button" role="switch" aria-checked={checked} aria-label={label} className={cx('switch', checked && 'on')} onClick={() => onChange(!checked)}>
-    <span className="switch-thumb" />
-  </button>;
-}
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 

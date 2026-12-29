@@ -23,10 +23,18 @@ permissions. A run keeps the permissions it started with.
 - Macros can neither use MonoMacro's own data folder, nor move or delete an allowed
   folder itself or anything that contains one.
 
+- "Allow all files" gives full access to every file instead, whatever the list says.
+  Only MonoMacro's own data folder stays off limits, so a macro cannot change its
+  permissions, and the last rule above still applies.
+
 **Sites** are `example.com` (ports 80 and 443), `*.example.com` (all subdomains),
-`localhost:8080`, `localhost:*` or `*`. Every redirect is checked again. Custom
+`localhost:8080` or `localhost:*`. "Allow all networks" allows every site and device
+and is stored as `*`. Every redirect is checked again. Custom
 headers are not passed on to another server, and a redirect from https to http
 is refused.
+
+Both "allow all" options are off by default, ask before they are turned on, and count for
+all macros, also imported ones.
 
 These rules apply to the file and network steps. "Open file or URL" hands its
 target to Windows and is not limited by them.

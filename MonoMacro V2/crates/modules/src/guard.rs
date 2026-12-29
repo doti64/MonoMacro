@@ -76,6 +76,9 @@ impl Guard {
         if within(real, &self.protected) {
             return Err(format!("{shown} belongs to MonoMacro itself. Macros cannot use it."));
         }
+        if self.access.all_files {
+            return Ok(());
+        }
         // The innermost folder decides, so a folder inside another one can be more restricted.
         let folders = (0..self.access.folders.len()).filter_map(|i| Some((self.folder(i)?, self.access.folders[i].access)));
         let best = folders.filter(|(folder, _)| within(real, folder)).max_by_key(|(folder, _)| folder.components().count());

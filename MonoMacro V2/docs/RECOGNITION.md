@@ -14,9 +14,9 @@ computer. Nothing is downloaded or sent, and no graphics card is needed.
 5. In the macro that needs it, **Open recognition model** once, then use
    **Recognize objects** as often as you like.
 
-`examples/train-recognition.mmacro` and `examples/find-object.mmacro` do this with two
-custom operations that you can copy: "Learn folder" and "Find in region". Import them
-in the library.
+The folder [examples](../examples/README.md) has macros to import, among them a demo that
+runs without preparation and one that learns from your screen. Their custom operations,
+such as "Learn folder" and "Wait for object", can be used in your own macros.
 
 ## Results
 

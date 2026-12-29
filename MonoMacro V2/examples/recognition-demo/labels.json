@@ -1,0 +1,33 @@
+{
+  "training": [
+    {"file": "level1.png", "label": "coin", "x": 161, "y": 25, "width": 28, "height": 28},
+    {"file": "level1.png", "label": "coin", "x": 171, "y": 99, "width": 28, "height": 28},
+    {"file": "level1.png", "label": "gem", "x": 166, "y": 159, "width": 30, "height": 30},
+    {"file": "level1.png", "label": "gem", "x": 129, "y": 175, "width": 30, "height": 30},
+    {"file": "level1.png", "label": "heart", "x": 55, "y": 282, "width": 30, "height": 30},
+    {"file": "level2.png", "label": "coin", "x": 164, "y": 241, "width": 28, "height": 28},
+    {"file": "level2.png", "label": "coin", "x": 272, "y": 242, "width": 28, "height": 28},
+    {"file": "level2.png", "label": "gem", "x": 336, "y": 94, "width": 30, "height": 30},
+    {"file": "level2.png", "label": "heart", "x": 421, "y": 52, "width": 30, "height": 30},
+    {"file": "level3.png", "label": "coin", "x": 124, "y": 203, "width": 28, "height": 28},
+    {"file": "level3.png", "label": "coin", "x": 26, "y": 273, "width": 28, "height": 28},
+    {"file": "level3.png", "label": "gem", "x": 51, "y": 54, "width": 30, "height": 30},
+    {"file": "level3.png", "label": "gem", "x": 341, "y": 196, "width": 30, "height": 30},
+    {"file": "level3.png", "label": "heart", "x": 95, "y": 16, "width": 30, "height": 30},
+    {"file": "level4.png", "label": "coin", "x": 235, "y": 208, "width": 28, "height": 28},
+    {"file": "level4.png", "label": "coin", "x": 422, "y": 164, "width": 28, "height": 28},
+    {"file": "level4.png", "label": "gem", "x": 149, "y": 228, "width": 30, "height": 30},
+    {"file": "level4.png", "label": "heart", "x": 214, "y": 10, "width": 30, "height": 30}
+  ],
+  "test": [
+    {"file": "test.png", "label": "coin", "x": 159, "y": 30, "width": 28, "height": 28},
+    {"file": "test.png", "label": "coin", "x": 383, "y": 283, "width": 28, "height": 28},
+    {"file": "test.png", "label": "coin", "x": 278, "y": 48, "width": 28, "height": 28},
+    {"file": "test.png", "label": "coin", "x": 271, "y": 100, "width": 28, "height": 28},
+    {"file": "test.png", "label": "gem", "x": 191, "y": 234, "width": 30, "height": 30},
+    {"file": "test.png", "label": "gem", "x": 283, "y": 249, "width": 30, "height": 30},
+    {"file": "test.png", "label": "gem", "x": 233, "y": 200, "width": 30, "height": 30},
+    {"file": "test.png", "label": "heart", "x": 375, "y": 214, "width": 30, "height": 30},
+    {"file": "test.png", "label": "heart", "x": 53, "y": 193, "width": 30, "height": 30}
+  ]
+}

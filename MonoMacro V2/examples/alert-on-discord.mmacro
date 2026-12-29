@@ -1,0 +1,271 @@
+{
+  "format": "monomacro",
+  "version": 2,
+  "app": "MonoMacro 2.0.0",
+  "exportedAt": "2026-12-29T12:00:00.000Z",
+  "macro": {
+    "id": "m_alert_on_discord",
+    "name": "Alert on Discord",
+    "description": "Looks at the main monitor every 5 seconds until you stop it and sends a screenshot to Discord when an object appears, once per appearance. Uses the model from \"Teach from screen\". Choose your webhook in the step \"Send Discord message\" first. The message shows your whole main monitor.",
+    "icon": "target",
+    "iconColor": "#e58fd0",
+    "tags": [
+      "recognition"
+    ],
+    "folderId": null,
+    "favorite": false,
+    "createdAt": "2026-12-29T12:00:00.000Z",
+    "updatedAt": "2026-12-29T12:00:00.000Z",
+    "settings": {
+      "repeat": 1,
+      "repeatDelayMs": 0
+    },
+    "actions": [
+      {
+        "id": "s1",
+        "type": "vision.load",
+        "params": {
+          "model": "screen"
+        },
+        "enabled": true,
+        "order": 0,
+        "pos": {
+          "x": 80,
+          "y": 80
+        },
+        "groupId": null,
+        "bindings": {
+          "path": "folder + \"\\\\screen.mmvision\""
+        }
+      },
+      {
+        "id": "s2",
+        "type": "flow.loop",
+        "params": {
+          "mode": "infinite",
+          "intervalMs": 5000
+        },
+        "enabled": true,
+        "order": 1,
+        "pos": {
+          "x": 80,
+          "y": 220
+        },
+        "groupId": null
+      },
+      {
+        "id": "s3",
+        "type": "screen.capture",
+        "params": {
+          "area": "monitor",
+          "monitor": 1,
+          "result": "shot",
+          "onError": "continue",
+          "errorTo": "problem"
+        },
+        "enabled": true,
+        "order": 2,
+        "pos": {
+          "x": 420,
+          "y": 360
+        },
+        "groupId": null
+      },
+      {
+        "id": "s4",
+        "type": "flow.if",
+        "params": {
+          "condition": {
+            "type": "expr",
+            "expression": "problem == \"\""
+          }
+        },
+        "enabled": true,
+        "order": 3,
+        "pos": {
+          "x": 420,
+          "y": 500
+        },
+        "groupId": null
+      },
+      {
+        "id": "s5",
+        "type": "vision.detect",
+        "params": {
+          "model": "screen",
+          "image": [
+            "shot"
+          ],
+          "confidence": 90,
+          "count": "n",
+          "best": "best"
+        },
+        "enabled": true,
+        "order": 4,
+        "pos": {
+          "x": 760,
+          "y": 640
+        },
+        "groupId": null,
+        "bindings": {
+          "labels": "label"
+        }
+      },
+      {
+        "id": "s6",
+        "type": "flow.if",
+        "params": {
+          "condition": {
+            "type": "expr",
+            "expression": "n > 0 and not visible"
+          }
+        },
+        "enabled": true,
+        "order": 5,
+        "pos": {
+          "x": 760,
+          "y": 780
+        },
+        "groupId": null
+      },
+      {
+        "id": "s7",
+        "type": "discord.send",
+        "params": {
+          "webhook": "",
+          "content": "",
+          "images": [
+            "shot"
+          ],
+          "imageFormat": "jpeg",
+          "onError": "continue",
+          "errorTo": "problem"
+        },
+        "enabled": true,
+        "order": 6,
+        "pos": {
+          "x": 1100,
+          "y": 920
+        },
+        "groupId": null,
+        "bindings": {
+          "content": "\"Recognized: \" + best"
+        }
+      },
+      {
+        "id": "s8",
+        "type": "var.set",
+        "params": {
+          "name": "visible",
+          "value": "n > 0"
+        },
+        "enabled": true,
+        "order": 7,
+        "pos": {
+          "x": 760,
+          "y": 1060
+        },
+        "groupId": null
+      }
+    ],
+    "connections": [
+      {
+        "id": "s1:out",
+        "from": "s1",
+        "fromPort": "out",
+        "to": "s2"
+      },
+      {
+        "id": "s2:body",
+        "from": "s2",
+        "fromPort": "body",
+        "to": "s3"
+      },
+      {
+        "id": "s3:out",
+        "from": "s3",
+        "fromPort": "out",
+        "to": "s4"
+      },
+      {
+        "id": "s4:true",
+        "from": "s4",
+        "fromPort": "true",
+        "to": "s5"
+      },
+      {
+        "id": "s5:out",
+        "from": "s5",
+        "fromPort": "out",
+        "to": "s6"
+      },
+      {
+        "id": "s6:true",
+        "from": "s6",
+        "fromPort": "true",
+        "to": "s7"
+      },
+      {
+        "id": "s6:out",
+        "from": "s6",
+        "fromPort": "out",
+        "to": "s8"
+      }
+    ],
+    "groups": [],
+    "variables": [
+      {
+        "id": "v_folder",
+        "name": "folder",
+        "type": "text",
+        "value": "C:\\MonoMacro\\Models",
+        "description": "Allow full access to it under Settings > File access"
+      },
+      {
+        "id": "v_label",
+        "name": "label",
+        "type": "text",
+        "value": "",
+        "description": "Empty for all labels"
+      },
+      {
+        "id": "v_shot",
+        "name": "shot",
+        "type": "image",
+        "value": "",
+        "description": ""
+      },
+      {
+        "id": "v_n",
+        "name": "n",
+        "type": "number",
+        "value": 0,
+        "description": ""
+      },
+      {
+        "id": "v_best",
+        "name": "best",
+        "type": "text",
+        "value": "",
+        "description": ""
+      },
+      {
+        "id": "v_visible",
+        "name": "visible",
+        "type": "boolean",
+        "value": false,
+        "description": ""
+      },
+      {
+        "id": "v_problem",
+        "name": "problem",
+        "type": "text",
+        "value": "",
+        "description": ""
+      }
+    ],
+    "operations": [],
+    "scripts": [],
+    "assets": []
+  }
+}

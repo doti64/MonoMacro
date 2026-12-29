@@ -1,0 +1,495 @@
+{
+  "format": "monomacro",
+  "version": 2,
+  "app": "MonoMacro 2.0.0",
+  "exportedAt": "2026-12-29T12:00:00.000Z",
+  "macro": {
+    "id": "m_recognition_demo",
+    "name": "Recognition demo",
+    "description": "Runs without any preparation: learns coins, gems and hearts from the pictures in the folder recognition-demo and finds them in a new picture. Set the variable \"folder\" to that folder and allow it under Settings > File access (read is enough).",
+    "icon": "target",
+    "iconColor": "#e58fd0",
+    "tags": [
+      "recognition"
+    ],
+    "folderId": null,
+    "favorite": false,
+    "createdAt": "2026-12-29T12:00:00.000Z",
+    "updatedAt": "2026-12-29T12:00:00.000Z",
+    "settings": {
+      "repeat": 1,
+      "repeatDelayMs": 0
+    },
+    "actions": [
+      {
+        "id": "s1",
+        "type": "vision.create",
+        "params": {
+          "model": "demo"
+        },
+        "enabled": true,
+        "order": 0,
+        "pos": {
+          "x": 80,
+          "y": 80
+        },
+        "groupId": null
+      },
+      {
+        "id": "s2",
+        "type": "custom.run",
+        "params": {
+          "target": "op_list",
+          "args": {
+            "v_model": "\"demo\"",
+            "v_folder": "folder"
+          },
+          "results": {
+            "v_data": "data"
+          }
+        },
+        "enabled": true,
+        "order": 1,
+        "pos": {
+          "x": 80,
+          "y": 220
+        },
+        "groupId": null
+      },
+      {
+        "id": "s3",
+        "type": "image.load",
+        "params": {
+          "result": "picture"
+        },
+        "enabled": true,
+        "order": 2,
+        "pos": {
+          "x": 80,
+          "y": 360
+        },
+        "groupId": null,
+        "bindings": {
+          "path": "folder + \"\\\\empty.png\""
+        }
+      },
+      {
+        "id": "s4",
+        "type": "vision.add",
+        "params": {
+          "model": "demo",
+          "image": [
+            "picture"
+          ],
+          "what": "background"
+        },
+        "enabled": true,
+        "order": 3,
+        "pos": {
+          "x": 80,
+          "y": 500
+        },
+        "groupId": null
+      },
+      {
+        "id": "s5",
+        "type": "vision.train",
+        "params": {
+          "model": "demo"
+        },
+        "enabled": true,
+        "order": 4,
+        "pos": {
+          "x": 80,
+          "y": 640
+        },
+        "groupId": null
+      },
+      {
+        "id": "s6",
+        "type": "image.load",
+        "params": {
+          "result": "picture"
+        },
+        "enabled": true,
+        "order": 5,
+        "pos": {
+          "x": 80,
+          "y": 780
+        },
+        "groupId": null,
+        "bindings": {
+          "path": "folder + \"\\\\test.png\""
+        }
+      },
+      {
+        "id": "s7",
+        "type": "vision.detect",
+        "params": {
+          "model": "demo",
+          "image": [
+            "picture"
+          ],
+          "result": "found",
+          "count": "n"
+        },
+        "enabled": true,
+        "order": 6,
+        "pos": {
+          "x": 80,
+          "y": 920
+        },
+        "groupId": null
+      },
+      {
+        "id": "s8",
+        "type": "flow.loop",
+        "params": {
+          "mode": "while",
+          "condition": {
+            "type": "expr",
+            "expression": "i < n"
+          }
+        },
+        "enabled": true,
+        "order": 7,
+        "pos": {
+          "x": 80,
+          "y": 1060
+        },
+        "groupId": null
+      },
+      {
+        "id": "s9",
+        "type": "flow.log",
+        "params": {
+          "message": "",
+          "level": "info"
+        },
+        "enabled": true,
+        "order": 8,
+        "pos": {
+          "x": 420,
+          "y": 1200
+        },
+        "groupId": null,
+        "bindings": {
+          "message": "json(found, \"[\" + i + \"].label\") + \" at \" + json(found, \"[\" + i + \"].centerX\") + \", \" + json(found, \"[\" + i + \"].centerY\") + \" (\" + round(json(found, \"[\" + i + \"].confidence\") * 100) + \"%)\""
+        }
+      },
+      {
+        "id": "s10",
+        "type": "var.set",
+        "params": {
+          "name": "i",
+          "value": "i + 1"
+        },
+        "enabled": true,
+        "order": 9,
+        "pos": {
+          "x": 420,
+          "y": 1340
+        },
+        "groupId": null
+      },
+      {
+        "id": "s11",
+        "type": "flow.log",
+        "params": {
+          "message": "",
+          "level": "success"
+        },
+        "enabled": true,
+        "order": 10,
+        "pos": {
+          "x": 80,
+          "y": 1480
+        },
+        "groupId": null,
+        "bindings": {
+          "message": "\"Found \" + n + \" of \" + json_count(data, \"test\") + \" objects\""
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "s1:out",
+        "from": "s1",
+        "fromPort": "out",
+        "to": "s2"
+      },
+      {
+        "id": "s2:out",
+        "from": "s2",
+        "fromPort": "out",
+        "to": "s3"
+      },
+      {
+        "id": "s3:out",
+        "from": "s3",
+        "fromPort": "out",
+        "to": "s4"
+      },
+      {
+        "id": "s4:out",
+        "from": "s4",
+        "fromPort": "out",
+        "to": "s5"
+      },
+      {
+        "id": "s5:out",
+        "from": "s5",
+        "fromPort": "out",
+        "to": "s6"
+      },
+      {
+        "id": "s6:out",
+        "from": "s6",
+        "fromPort": "out",
+        "to": "s7"
+      },
+      {
+        "id": "s7:out",
+        "from": "s7",
+        "fromPort": "out",
+        "to": "s8"
+      },
+      {
+        "id": "s8:body",
+        "from": "s8",
+        "fromPort": "body",
+        "to": "s9"
+      },
+      {
+        "id": "s9:out",
+        "from": "s9",
+        "fromPort": "out",
+        "to": "s10"
+      },
+      {
+        "id": "s8:done",
+        "from": "s8",
+        "fromPort": "done",
+        "to": "s11"
+      }
+    ],
+    "groups": [],
+    "variables": [
+      {
+        "id": "v_folder",
+        "name": "folder",
+        "type": "text",
+        "value": "C:\\MonoMacro\\recognition-demo",
+        "description": ""
+      },
+      {
+        "id": "v_data",
+        "name": "data",
+        "type": "text",
+        "value": "",
+        "description": ""
+      },
+      {
+        "id": "v_picture",
+        "name": "picture",
+        "type": "image",
+        "value": "",
+        "description": ""
+      },
+      {
+        "id": "v_found",
+        "name": "found",
+        "type": "text",
+        "value": "",
+        "description": ""
+      },
+      {
+        "id": "v_n",
+        "name": "n",
+        "type": "number",
+        "value": 0,
+        "description": ""
+      },
+      {
+        "id": "v_i",
+        "name": "i",
+        "type": "number",
+        "value": 0,
+        "description": ""
+      }
+    ],
+    "operations": [
+      {
+        "id": "op_list",
+        "name": "Learn from labels.json",
+        "description": "Adds the images and positions listed in the file labels.json of a folder.",
+        "inputs": [
+          {
+            "id": "v_model",
+            "name": "model",
+            "type": "text",
+            "value": "main",
+            "description": ""
+          },
+          {
+            "id": "v_folder",
+            "name": "folder",
+            "type": "text",
+            "value": "",
+            "description": ""
+          }
+        ],
+        "outputs": [
+          {
+            "id": "v_data",
+            "name": "data",
+            "type": "text",
+            "value": "",
+            "description": ""
+          }
+        ],
+        "variables": [
+          {
+            "id": "v_i",
+            "name": "i",
+            "type": "number",
+            "value": 0,
+            "description": ""
+          },
+          {
+            "id": "v_picture",
+            "name": "picture",
+            "type": "image",
+            "value": "",
+            "description": ""
+          }
+        ],
+        "actions": [
+          {
+            "id": "op_list_1",
+            "type": "file.read",
+            "params": {
+              "result": "data"
+            },
+            "enabled": true,
+            "order": 0,
+            "pos": {
+              "x": 80,
+              "y": 80
+            },
+            "groupId": null,
+            "bindings": {
+              "path": "folder + \"\\\\labels.json\""
+            }
+          },
+          {
+            "id": "op_list_2",
+            "type": "flow.loop",
+            "params": {
+              "mode": "while",
+              "condition": {
+                "type": "expr",
+                "expression": "i < json_count(data, \"training\")"
+              }
+            },
+            "enabled": true,
+            "order": 1,
+            "pos": {
+              "x": 80,
+              "y": 220
+            },
+            "groupId": null
+          },
+          {
+            "id": "op_list_3",
+            "type": "image.load",
+            "params": {
+              "result": "picture"
+            },
+            "enabled": true,
+            "order": 2,
+            "pos": {
+              "x": 420,
+              "y": 360
+            },
+            "groupId": null,
+            "bindings": {
+              "path": "folder + \"\\\\\" + json(data, \"training[\" + i + \"].file\")"
+            }
+          },
+          {
+            "id": "op_list_4",
+            "type": "vision.add",
+            "params": {
+              "image": [
+                "picture"
+              ],
+              "what": "object",
+              "area": "region",
+              "surroundings": true
+            },
+            "enabled": true,
+            "order": 3,
+            "pos": {
+              "x": 420,
+              "y": 500
+            },
+            "groupId": null,
+            "bindings": {
+              "model": "model",
+              "label": "json(data, \"training[\" + i + \"].label\")",
+              "x": "json(data, \"training[\" + i + \"].x\")",
+              "y": "json(data, \"training[\" + i + \"].y\")",
+              "width": "json(data, \"training[\" + i + \"].width\")",
+              "height": "json(data, \"training[\" + i + \"].height\")"
+            }
+          },
+          {
+            "id": "op_list_5",
+            "type": "var.set",
+            "params": {
+              "name": "i",
+              "value": "i + 1"
+            },
+            "enabled": true,
+            "order": 4,
+            "pos": {
+              "x": 420,
+              "y": 640
+            },
+            "groupId": null
+          }
+        ],
+        "connections": [
+          {
+            "id": "op_list_1:out",
+            "from": "op_list_1",
+            "fromPort": "out",
+            "to": "op_list_2"
+          },
+          {
+            "id": "op_list_2:body",
+            "from": "op_list_2",
+            "fromPort": "body",
+            "to": "op_list_3"
+          },
+          {
+            "id": "op_list_3:out",
+            "from": "op_list_3",
+            "fromPort": "out",
+            "to": "op_list_4"
+          },
+          {
+            "id": "op_list_4:out",
+            "from": "op_list_4",
+            "fromPort": "out",
+            "to": "op_list_5"
+          }
+        ],
+        "groups": []
+      }
+    ],
+    "scripts": [],
+    "assets": []
+  }
+}

@@ -752,6 +752,10 @@
   color: var(--muted);
 }
 
+.settings-row-desc.text-danger {
+  color: var(--danger);
+}
+
 .settings-row .input-unit {
   width: 112px;
   flex-shrink: 0;

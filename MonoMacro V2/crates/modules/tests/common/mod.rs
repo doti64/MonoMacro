@@ -31,6 +31,15 @@ impl Bench {
     }
 
     pub fn with(sites: &[&str], dry: bool) -> Bench {
+        Bench::build(sites, dry, false)
+    }
+
+    /// With "Allow all files" in the settings.
+    pub fn all_files() -> Bench {
+        Bench::build(&[], false, true)
+    }
+
+    fn build(sites: &[&str], dry: bool, all_files: bool) -> Bench {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let dir = std::env::temp_dir().join(format!("monomacro-test-{}-{}", std::process::id(), COUNTER.fetch_add(1, Ordering::Relaxed)));
         let mut folders = Vec::new();
@@ -40,7 +49,7 @@ impl Bench {
         }
         std::fs::create_dir_all(dir.join("full/app")).unwrap();
         std::fs::create_dir_all(dir.join("outside")).unwrap();
-        let access = Access { folders, sites: sites.iter().map(|s| s.to_string()).collect() };
+        let access = Access { all_files, folders, sites: sites.iter().map(|s| s.to_string()).collect() };
         let control = Arc::new(Control::default());
         let hooks: Arc<Mutex<HashMap<String, Url>>> = Arc::default();
         let find = hooks.clone();

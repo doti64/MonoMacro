@@ -184,10 +184,15 @@ fn example_files_are_complete() {
     let mut count = 0;
     for file in std::fs::read_dir(folder).unwrap() {
         let path = file.unwrap().path();
+        if path.extension().is_none_or(|e| e != "mmacro") {
+            continue;
+        }
         let parsed = monomacro_core::io::parse_file(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(parsed.warnings, [""; 0], "{}", path.display());
-        assert_eq!(monomacro_core::validate::errors(&parsed.mac), [], "{}", path.display());
+        // Webhooks belong to a computer, so everyone has to choose their own.
+        let problems: Vec<String> = monomacro_core::validate::errors(&parsed.mac).into_iter().map(|i| i.message).filter(|m| !m.contains("Choose a webhook.")).collect();
+        assert_eq!(problems, [""; 0], "{}", path.display());
         count += 1;
     }
-    assert!(count >= 2);
+    assert!(count >= 7);
 }

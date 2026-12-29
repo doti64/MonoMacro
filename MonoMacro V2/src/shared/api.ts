@@ -18,6 +18,8 @@ export interface AppSettings {
   confirmDelete: boolean;
   /** Most recently opened macro ids (newest first). */
   recentIds: string[];
+  /** Full access to every file, whatever `allowedFolders` says. */
+  allowAllFiles: boolean;
   /** Folders that file steps may use. */
   allowedFolders: FolderGrant[];
   /** Sites that network steps may use: `example.com`, `*.example.com`, `host:8080` or `*`. */
@@ -56,6 +58,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showMinimap: true,
   confirmDelete: true,
   recentIds: [],
+  allowAllFiles: false,
   allowedFolders: [],
   allowedSites: []
 };

@@ -26,6 +26,8 @@ pub struct FolderGrant {
 /// Permissions are fixed for the duration of a run.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Access {
+    /// Full access to every file, whatever `folders` says.
+    pub all_files: bool,
     pub folders: Vec<FolderGrant>,
     /// `example.com`, `*.example.com` (all subdomains), `host:8080` or `*`.
     pub sites: Vec<String>,

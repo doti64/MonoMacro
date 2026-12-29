@@ -1,0 +1,412 @@
+{
+  "format": "monomacro",
+  "version": 2,
+  "app": "MonoMacro 2.0.0",
+  "exportedAt": "2026-12-29T12:00:00.000Z",
+  "macro": {
+    "id": "m_click_when_visible",
+    "name": "Click when visible",
+    "description": "Waits up to 30 seconds until an object of the model from \"Teach from screen\" appears on the main monitor and clicks it. For a first try, turn off the step \"Click\" and check the log. Dry runs see an empty screen.",
+    "icon": "target",
+    "iconColor": "#e58fd0",
+    "tags": [
+      "recognition"
+    ],
+    "folderId": null,
+    "favorite": false,
+    "createdAt": "2026-12-29T12:00:00.000Z",
+    "updatedAt": "2026-12-29T12:00:00.000Z",
+    "settings": {
+      "repeat": 1,
+      "repeatDelayMs": 0
+    },
+    "actions": [
+      {
+        "id": "s1",
+        "type": "vision.load",
+        "params": {
+          "model": "screen"
+        },
+        "enabled": true,
+        "order": 0,
+        "pos": {
+          "x": 80,
+          "y": 80
+        },
+        "groupId": null,
+        "bindings": {
+          "path": "folder + \"\\\\screen.mmvision\""
+        }
+      },
+      {
+        "id": "s2",
+        "type": "custom.run",
+        "params": {
+          "target": "op_wait",
+          "args": {
+            "v_model": "\"screen\"",
+            "v_label": "label",
+            "v_tries": "60",
+            "v_confidence": "90"
+          },
+          "results": {
+            "v_found": "found",
+            "v_x": "x",
+            "v_y": "y"
+          }
+        },
+        "enabled": true,
+        "order": 1,
+        "pos": {
+          "x": 80,
+          "y": 220
+        },
+        "groupId": null
+      },
+      {
+        "id": "s3",
+        "type": "flow.if",
+        "params": {
+          "condition": {
+            "type": "expr",
+            "expression": "found"
+          }
+        },
+        "enabled": true,
+        "order": 2,
+        "pos": {
+          "x": 80,
+          "y": 360
+        },
+        "groupId": null
+      },
+      {
+        "id": "s4",
+        "type": "mouse.click",
+        "params": {
+          "moveFirst": true
+        },
+        "enabled": true,
+        "order": 3,
+        "pos": {
+          "x": 420,
+          "y": 500
+        },
+        "groupId": null,
+        "bindings": {
+          "x": "x",
+          "y": "y"
+        }
+      },
+      {
+        "id": "s5",
+        "type": "flow.log",
+        "params": {
+          "message": "",
+          "level": "success"
+        },
+        "enabled": true,
+        "order": 4,
+        "pos": {
+          "x": 420,
+          "y": 640
+        },
+        "groupId": null,
+        "bindings": {
+          "message": "\"Clicked \" + label + \" at \" + x + \", \" + y"
+        }
+      },
+      {
+        "id": "s6",
+        "type": "flow.log",
+        "params": {
+          "message": "",
+          "level": "warn"
+        },
+        "enabled": true,
+        "order": 5,
+        "pos": {
+          "x": 420,
+          "y": 780
+        },
+        "groupId": null,
+        "bindings": {
+          "message": "\"There was no \" + label + \" within 30 seconds.\""
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "s1:out",
+        "from": "s1",
+        "fromPort": "out",
+        "to": "s2"
+      },
+      {
+        "id": "s2:out",
+        "from": "s2",
+        "fromPort": "out",
+        "to": "s3"
+      },
+      {
+        "id": "s3:true",
+        "from": "s3",
+        "fromPort": "true",
+        "to": "s4"
+      },
+      {
+        "id": "s4:out",
+        "from": "s4",
+        "fromPort": "out",
+        "to": "s5"
+      },
+      {
+        "id": "s3:false",
+        "from": "s3",
+        "fromPort": "false",
+        "to": "s6"
+      }
+    ],
+    "groups": [],
+    "variables": [
+      {
+        "id": "v_folder",
+        "name": "folder",
+        "type": "text",
+        "value": "C:\\MonoMacro\\Models",
+        "description": "Allow full access to it under Settings > File access"
+      },
+      {
+        "id": "v_label",
+        "name": "label",
+        "type": "text",
+        "value": "button",
+        "description": ""
+      },
+      {
+        "id": "v_found",
+        "name": "found",
+        "type": "boolean",
+        "value": false,
+        "description": ""
+      },
+      {
+        "id": "v_x",
+        "name": "x",
+        "type": "number",
+        "value": 0,
+        "description": ""
+      },
+      {
+        "id": "v_y",
+        "name": "y",
+        "type": "number",
+        "value": 0,
+        "description": ""
+      }
+    ],
+    "operations": [
+      {
+        "id": "op_wait",
+        "name": "Wait for object",
+        "description": "Looks at the main monitor until an object appears, at most for the given number of tries.",
+        "inputs": [
+          {
+            "id": "v_model",
+            "name": "model",
+            "type": "text",
+            "value": "main",
+            "description": ""
+          },
+          {
+            "id": "v_label",
+            "name": "label",
+            "type": "text",
+            "value": "",
+            "description": "Empty for all labels"
+          },
+          {
+            "id": "v_tries",
+            "name": "tries",
+            "type": "number",
+            "value": 60,
+            "description": ""
+          },
+          {
+            "id": "v_confidence",
+            "name": "confidence",
+            "type": "number",
+            "value": 90,
+            "description": "Percent"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "v_found",
+            "name": "found",
+            "type": "boolean",
+            "value": false,
+            "description": ""
+          },
+          {
+            "id": "v_x",
+            "name": "x",
+            "type": "number",
+            "value": 0,
+            "description": ""
+          },
+          {
+            "id": "v_y",
+            "name": "y",
+            "type": "number",
+            "value": 0,
+            "description": ""
+          }
+        ],
+        "variables": [
+          {
+            "id": "v_shot",
+            "name": "shot",
+            "type": "image",
+            "value": "",
+            "description": ""
+          },
+          {
+            "id": "v_n",
+            "name": "n",
+            "type": "number",
+            "value": 0,
+            "description": ""
+          },
+          {
+            "id": "v_i",
+            "name": "i",
+            "type": "number",
+            "value": 0,
+            "description": ""
+          }
+        ],
+        "actions": [
+          {
+            "id": "op_wait_1",
+            "type": "flow.loop",
+            "params": {
+              "mode": "while",
+              "intervalMs": 500,
+              "condition": {
+                "type": "expr",
+                "expression": "not found and i < tries"
+              }
+            },
+            "enabled": true,
+            "order": 0,
+            "pos": {
+              "x": 80,
+              "y": 80
+            },
+            "groupId": null
+          },
+          {
+            "id": "op_wait_2",
+            "type": "screen.capture",
+            "params": {
+              "area": "monitor",
+              "monitor": 1,
+              "result": "shot"
+            },
+            "enabled": true,
+            "order": 1,
+            "pos": {
+              "x": 420,
+              "y": 220
+            },
+            "groupId": null
+          },
+          {
+            "id": "op_wait_3",
+            "type": "vision.detect",
+            "params": {
+              "image": [
+                "shot"
+              ],
+              "count": "n",
+              "bestX": "x",
+              "bestY": "y"
+            },
+            "enabled": true,
+            "order": 2,
+            "pos": {
+              "x": 420,
+              "y": 360
+            },
+            "groupId": null,
+            "bindings": {
+              "model": "model",
+              "labels": "label",
+              "confidence": "confidence"
+            }
+          },
+          {
+            "id": "op_wait_4",
+            "type": "var.set",
+            "params": {
+              "name": "found",
+              "value": "n > 0"
+            },
+            "enabled": true,
+            "order": 3,
+            "pos": {
+              "x": 420,
+              "y": 500
+            },
+            "groupId": null
+          },
+          {
+            "id": "op_wait_5",
+            "type": "var.set",
+            "params": {
+              "name": "i",
+              "value": "i + 1"
+            },
+            "enabled": true,
+            "order": 4,
+            "pos": {
+              "x": 420,
+              "y": 640
+            },
+            "groupId": null
+          }
+        ],
+        "connections": [
+          {
+            "id": "op_wait_1:body",
+            "from": "op_wait_1",
+            "fromPort": "body",
+            "to": "op_wait_2"
+          },
+          {
+            "id": "op_wait_2:out",
+            "from": "op_wait_2",
+            "fromPort": "out",
+            "to": "op_wait_3"
+          },
+          {
+            "id": "op_wait_3:out",
+            "from": "op_wait_3",
+            "fromPort": "out",
+            "to": "op_wait_4"
+          },
+          {
+            "id": "op_wait_4:out",
+            "from": "op_wait_4",
+            "fromPort": "out",
+            "to": "op_wait_5"
+          }
+        ],
+        "groups": []
+      }
+    ],
+    "scripts": [],
+    "assets": []
+  }
+}

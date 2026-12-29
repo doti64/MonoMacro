@@ -26,6 +26,8 @@ export interface ConfirmRequest {
   confirmLabel?: string;
   cancelLabel?: string;
   danger?: boolean;
+  /** Enter cancels instead of confirming. */
+  focusCancel?: boolean;
   onConfirm: () => void | Promise<void>;
 }
 

@@ -31,6 +31,25 @@ fn write_read_append_overwrite() {
 }
 
 #[test]
+fn all_files_can_be_allowed() {
+    let mut b = Bench::all_files();
+    b.put("outside/a.txt", "a");
+    b.put("read/r.txt", "r");
+    b.put("full/app/settings.json", "{}");
+    assert_eq!(result(&b.ok("file.read", json!({ "path": "@outside/a.txt" }))), "a");
+    b.ok("file.write", json!({ "path": "@outside/a.txt", "text": "b", "mode": "overwrite" }));
+    // Also where the list of folders allows less
+    b.ok("file.move", json!({ "path": "@read/r.txt", "to": "@outside/r.txt" }));
+    b.ok("file.delete", json!({ "path": "@outside/a.txt", "permanent": true }));
+    assert!(b.path("outside/r.txt").exists() && !b.path("outside/a.txt").exists());
+    // A macro must not be able to change its own permissions.
+    b.fail("file.read", json!({ "path": "@full/app/settings.json" }), "belongs to MonoMacro");
+    b.fail("file.write", json!({ "path": "@full/app/settings.json", "text": "", "mode": "overwrite" }), "belongs to MonoMacro");
+    b.fail("file.delete", json!({ "path": "@full", "contents": true, "permanent": true }), "is or contains");
+    b.fail("file.read", json!({ "path": "\\\\.\\PhysicalDrive0" }), "not a usable path");
+}
+
+#[test]
 fn stays_in_allowed_folders() {
     let mut b = Bench::new();
     b.put("outside/secret.txt", "secret");

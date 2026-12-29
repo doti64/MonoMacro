@@ -66,6 +66,7 @@ pub struct Settings {
     pub confirm_delete: bool,
     pub recent_ids: Vec<String>,
     /// See `access`.
+    pub allow_all_files: bool,
     pub allowed_folders: Vec<FolderGrant>,
     pub allowed_sites: Vec<String>,
 }
@@ -90,6 +91,8 @@ impl Settings {
             show_grid: on("showGrid"),
             show_minimap: on("showMinimap"),
             confirm_delete: on("confirmDelete"),
+            // Only if it is certain that the user wants this.
+            allow_all_files: raw.get("allowAllFiles") == Some(&Json::Bool(true)),
             allowed_folders: access::read_folders(raw),
             allowed_sites: access::read_sites(raw),
             recent_ids: recent.filter_map(Json::as_str).take(24).map(str::to_owned).collect(),
@@ -415,7 +418,7 @@ impl Store {
 
     /// What macros may do outside of MonoMacro.
     pub fn access(&self) -> Access {
-        Access { folders: self.settings.allowed_folders.clone(), sites: self.settings.allowed_sites.clone() }
+        Access { all_files: self.settings.allow_all_files, folders: self.settings.allowed_folders.clone(), sites: self.settings.allowed_sites.clone() }
     }
 
     /* ---- Recovery draft ---- */

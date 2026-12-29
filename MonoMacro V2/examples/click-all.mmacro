@@ -1,0 +1,239 @@
+{
+  "format": "monomacro",
+  "version": 2,
+  "app": "MonoMacro 2.0.0",
+  "exportedAt": "2026-12-29T12:00:00.000Z",
+  "macro": {
+    "id": "m_click_all",
+    "name": "Click all",
+    "description": "Clicks every object with a label that is visible on the main monitor, at most 20, the most certain first. Uses the model from \"Teach from screen\". For a first try, turn off the step \"Click\" and check the log. Dry runs see an empty screen.",
+    "icon": "target",
+    "iconColor": "#e58fd0",
+    "tags": [
+      "recognition"
+    ],
+    "folderId": null,
+    "favorite": false,
+    "createdAt": "2026-12-29T12:00:00.000Z",
+    "updatedAt": "2026-12-29T12:00:00.000Z",
+    "settings": {
+      "repeat": 1,
+      "repeatDelayMs": 0
+    },
+    "actions": [
+      {
+        "id": "s1",
+        "type": "vision.load",
+        "params": {
+          "model": "screen"
+        },
+        "enabled": true,
+        "order": 0,
+        "pos": {
+          "x": 80,
+          "y": 80
+        },
+        "groupId": null,
+        "bindings": {
+          "path": "folder + \"\\\\screen.mmvision\""
+        }
+      },
+      {
+        "id": "s2",
+        "type": "screen.capture",
+        "params": {
+          "area": "monitor",
+          "monitor": 1,
+          "result": "shot"
+        },
+        "enabled": true,
+        "order": 1,
+        "pos": {
+          "x": 80,
+          "y": 220
+        },
+        "groupId": null
+      },
+      {
+        "id": "s3",
+        "type": "vision.detect",
+        "params": {
+          "model": "screen",
+          "image": [
+            "shot"
+          ],
+          "confidence": 90,
+          "limit": 20,
+          "result": "found",
+          "count": "n"
+        },
+        "enabled": true,
+        "order": 2,
+        "pos": {
+          "x": 80,
+          "y": 360
+        },
+        "groupId": null,
+        "bindings": {
+          "labels": "label"
+        }
+      },
+      {
+        "id": "s4",
+        "type": "flow.loop",
+        "params": {
+          "mode": "while",
+          "intervalMs": 300,
+          "condition": {
+            "type": "expr",
+            "expression": "i < n"
+          }
+        },
+        "enabled": true,
+        "order": 3,
+        "pos": {
+          "x": 80,
+          "y": 500
+        },
+        "groupId": null
+      },
+      {
+        "id": "s5",
+        "type": "mouse.click",
+        "params": {
+          "moveFirst": true
+        },
+        "enabled": true,
+        "order": 4,
+        "pos": {
+          "x": 420,
+          "y": 640
+        },
+        "groupId": null,
+        "bindings": {
+          "x": "json(found, \"[\" + i + \"].centerX\")",
+          "y": "json(found, \"[\" + i + \"].centerY\")"
+        }
+      },
+      {
+        "id": "s6",
+        "type": "var.set",
+        "params": {
+          "name": "i",
+          "value": "i + 1"
+        },
+        "enabled": true,
+        "order": 5,
+        "pos": {
+          "x": 420,
+          "y": 780
+        },
+        "groupId": null
+      },
+      {
+        "id": "s7",
+        "type": "flow.log",
+        "params": {
+          "message": "",
+          "level": "success"
+        },
+        "enabled": true,
+        "order": 6,
+        "pos": {
+          "x": 80,
+          "y": 920
+        },
+        "groupId": null,
+        "bindings": {
+          "message": "\"Clicked \" + n + \" object(s).\""
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "s1:out",
+        "from": "s1",
+        "fromPort": "out",
+        "to": "s2"
+      },
+      {
+        "id": "s2:out",
+        "from": "s2",
+        "fromPort": "out",
+        "to": "s3"
+      },
+      {
+        "id": "s3:out",
+        "from": "s3",
+        "fromPort": "out",
+        "to": "s4"
+      },
+      {
+        "id": "s4:body",
+        "from": "s4",
+        "fromPort": "body",
+        "to": "s5"
+      },
+      {
+        "id": "s5:out",
+        "from": "s5",
+        "fromPort": "out",
+        "to": "s6"
+      },
+      {
+        "id": "s4:done",
+        "from": "s4",
+        "fromPort": "done",
+        "to": "s7"
+      }
+    ],
+    "groups": [],
+    "variables": [
+      {
+        "id": "v_folder",
+        "name": "folder",
+        "type": "text",
+        "value": "C:\\MonoMacro\\Models",
+        "description": "Allow full access to it under Settings > File access"
+      },
+      {
+        "id": "v_label",
+        "name": "label",
+        "type": "text",
+        "value": "button",
+        "description": ""
+      },
+      {
+        "id": "v_shot",
+        "name": "shot",
+        "type": "image",
+        "value": "",
+        "description": ""
+      },
+      {
+        "id": "v_found",
+        "name": "found",
+        "type": "text",
+        "value": "",
+        "description": ""
+      },
+      {
+        "id": "v_n",
+        "name": "n",
+        "type": "number",
+        "value": 0,
+        "description": ""
+      },
+      {
+        "id": "v_i",
+        "name": "i",
+        "type": "number",
+        "value": 0,
+        "description": ""
+      }
+    ],
+    "operations": [],
+    "scripts": [],
+    "assets": []
+  }
+}

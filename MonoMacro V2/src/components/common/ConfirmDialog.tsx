@@ -47,10 +47,10 @@ export function ConfirmDialog() {
       dismissable={!busy}
       footer={
         <>
-          <button className="btn" onClick={close} disabled={busy}>
+          <button className="btn" onClick={close} disabled={busy} data-autofocus={req.focusCancel || undefined}>
             {req.cancelLabel ?? 'Cancel'}
           </button>
-          <button className={req.danger ? 'btn btn-danger' : 'btn btn-primary'} onClick={() => void run()} disabled={busy} data-autofocus>
+          <button className={req.danger ? 'btn btn-danger' : 'btn btn-primary'} onClick={() => void run()} disabled={busy} data-autofocus={!req.focusCancel || undefined}>
             {busy ? 'Working…' : (req.confirmLabel ?? 'Confirm')}
           </button>
         </>

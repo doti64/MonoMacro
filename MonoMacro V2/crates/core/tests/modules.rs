@@ -191,6 +191,13 @@ fn permissions_come_from_the_settings() {
     store.update_settings(Map::from_iter([("theme".into(), json!("light"))])).unwrap();
     assert_eq!(json!(settings)["allowedFolders"], json!([{ "path": "C:\\Data", "access": "full" }, { "path": "D:\\x", "access": "read" }]));
     assert_eq!(store.access().sites, ["example.com"]);
+    assert!(!store.access().all_files);
+    for (value, want) in [(json!("true"), false), (json!(1), false), (json!(true), true)] {
+        store.update_settings(Map::from_iter([("allowAllFiles".into(), value)])).unwrap();
+        assert_eq!(store.access().all_files, want);
+    }
+    // Kept after a restart
+    assert!(monomacro_core::store::Store::open(&dir, None).unwrap().access().all_files);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

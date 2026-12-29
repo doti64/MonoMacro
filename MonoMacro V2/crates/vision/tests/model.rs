@@ -301,3 +301,27 @@ fn cancelling_keeps_the_previous_detector() {
     let c = Canvas::new(300, 300, 1);
     assert_eq!(model.detect(c.view(), &DetectOptions::default(), &|| false), Err(Error::Cancelled));
 }
+
+/// The pictures of the macro "Recognition demo".
+#[test]
+fn the_demo_finds_everything() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/recognition-demo");
+    let open = |file: &str| image::open(folder.join(file)).unwrap().into_rgba8();
+    let labels: serde_json::Value = serde_json::from_slice(&std::fs::read(folder.join("labels.json")).unwrap()).unwrap();
+    let objects = |key: &str| -> Vec<(String, String, Rect)> {
+        let entry = |o: &serde_json::Value| (o["file"].as_str().unwrap().into(), o["label"].as_str().unwrap().into(), serde_json::from_value(o.clone()).unwrap());
+        labels[key].as_array().unwrap().iter().map(entry).collect()
+    };
+    let mut model = Model::new(Settings::default());
+    for (file, label, area) in objects("training") {
+        let image = open(&file);
+        model.add_object(View::new(image.width(), image.height(), &image).unwrap(), &label, Some(area), true).unwrap();
+    }
+    let empty = open("empty.png");
+    model.add_background(View::new(empty.width(), empty.height(), &empty).unwrap()).unwrap();
+    model.train(&|_| true).unwrap();
+    let test = open("test.png");
+    let want = objects("test");
+    let want: Vec<(&str, Rect)> = want.iter().map(|(_, label, area)| (&**label, *area)).collect();
+    expect(&find(&model, View::new(test.width(), test.height(), &test).unwrap(), &DetectOptions::default()), &want);
+}
