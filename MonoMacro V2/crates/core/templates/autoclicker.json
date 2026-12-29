@@ -1,0 +1,85 @@
+{
+  "actions": [
+    {
+      "id": "a_47ef7bdb-c512-4983-8042-6c0f491ce798",
+      "type": "flow.loop",
+      "params": {
+        "mode": "count",
+        "count": 10,
+        "condition": {
+          "type": "pixel",
+          "x": 0,
+          "y": 0,
+          "color": "#ffffff",
+          "tolerance": 10,
+          "chance": 50
+        },
+        "maxIterations": 100000,
+        "intervalMs": 40
+      },
+      "enabled": true,
+      "order": 0,
+      "pos": {
+        "x": 80,
+        "y": 80
+      },
+      "groupId": null
+    },
+    {
+      "id": "a_3c3193bb-d2f1-4ef5-979b-2012fd281407",
+      "type": "mouse.click",
+      "params": {
+        "button": "left",
+        "count": 1,
+        "holdMs": 50,
+        "intervalMs": 80,
+        "moveFirst": false,
+        "x": 0,
+        "y": 0
+      },
+      "enabled": true,
+      "order": 1,
+      "pos": {
+        "x": 388,
+        "y": 226
+      },
+      "groupId": null
+    },
+    {
+      "id": "a_0de0c5e3-134a-4cc5-8f8f-f107f31ca5fe",
+      "type": "flow.wait",
+      "params": {
+        "ms": 120,
+        "jitterMs": 30
+      },
+      "enabled": true,
+      "order": 2,
+      "pos": {
+        "x": 388,
+        "y": 348
+      },
+      "groupId": null
+    }
+  ],
+  "connections": [
+    {
+      "id": "a_47ef7bdb-c512-4983-8042-6c0f491ce798:body",
+      "from": "a_47ef7bdb-c512-4983-8042-6c0f491ce798",
+      "fromPort": "body",
+      "to": "a_3c3193bb-d2f1-4ef5-979b-2012fd281407"
+    },
+    {
+      "id": "a_3c3193bb-d2f1-4ef5-979b-2012fd281407:out",
+      "from": "a_3c3193bb-d2f1-4ef5-979b-2012fd281407",
+      "fromPort": "out",
+      "to": "a_0de0c5e3-134a-4cc5-8f8f-f107f31ca5fe"
+    }
+  ],
+  "view": {
+    "advanced": {
+      "panX": 48,
+      "panY": 48,
+      "zoom": 1
+    }
+  }
+}

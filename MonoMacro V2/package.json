@@ -1,0 +1,38 @@
+{
+  "name": "monomacro",
+  "version": "2.0.0",
+  "description": "MonoMacro — an advanced desktop automation suite for building, editing and running macros.",
+  "author": "MonoMacro",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "tauri": "tauri",
+    "ui:dev": "vite",
+    "ui:build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run && cargo test -p monomacro-core",
+    "test:ui": "vitest run",
+    "test:input": "cargo test -p monomacro-win -- --ignored --test-threads=1"
+  },
+  "dependencies": {
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@tauri-apps/api": "^2.13.0",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^5.9.0",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

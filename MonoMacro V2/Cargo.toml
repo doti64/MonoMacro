@@ -1,0 +1,18 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/win", "src-tauri"]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2021"
+license = "MIT"
+authors = ["MonoMacro"]
+
+[profile.release]
+# Unwinding stays on: a panic in a run must end that run, never the app.
+panic = "unwind"
+# Long unattended runs: a counter that wraps silently is worse than a clean error.
+overflow-checks = true
+lto = "thin"
+codegen-units = 4
+strip = "debuginfo"

@@ -1,0 +1,637 @@
+//! The expression language for variables: numbers, "text", true/false,
+//! arithmetic, comparisons, and / or / not, parentheses and a few functions.
+//! Expressions are parsed once and interpreted; variables are resolved to
+//! slots when a macro is compiled. Mirrors `src/core/expressions.ts`.
+
+use crate::util::{js_number, js_round, parse_js_number};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::borrow::Cow;
+use std::cmp::Ordering;
+use std::collections::HashSet;
+use std::sync::Arc;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Value {
+    Num(f64),
+    Text(Arc<str>),
+    Bool(bool),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum ValueType {
+    #[default]
+    Number,
+    Text,
+    Boolean,
+}
+
+impl Default for Value {
+    fn default() -> Self {
+        Value::Num(0.0)
+    }
+}
+
+impl From<&str> for Value {
+    fn from(s: &str) -> Self {
+        Value::Text(s.into())
+    }
+}
+
+impl Serialize for Value {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Value::Num(n) => crate::model::ser_num(n, s),
+            Value::Text(t) => s.serialize_str(t),
+            Value::Bool(b) => s.serialize_bool(*b),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for Value {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let raw = serde_json::Value::deserialize(d)?;
+        Ok(Value::from_json(&raw).unwrap_or_default())
+    }
+}
+
+impl Value {
+    pub fn from_json(raw: &serde_json::Value) -> Option<Value> {
+        match raw {
+            serde_json::Value::Number(n) => n.as_f64().map(Value::Num),
+            serde_json::Value::String(s) => Some(Value::Text(s.as_str().into())),
+            serde_json::Value::Bool(b) => Some(Value::Bool(*b)),
+            _ => None,
+        }
+    }
+
+    pub fn default_of(kind: ValueType) -> Value {
+        match kind {
+            ValueType::Number => Value::Num(0.0),
+            ValueType::Text => Value::Text("".into()),
+            ValueType::Boolean => Value::Bool(false),
+        }
+    }
+
+    pub fn number(&self) -> Result<f64, String> {
+        let n = match self {
+            Value::Bool(b) => return Ok(f64::from(u8::from(*b))),
+            Value::Num(n) => n.is_finite().then_some(*n),
+            Value::Text(t) => parse_js_number(t),
+        };
+        n.ok_or_else(|| format!("{} is not a number.", self.to_json_text()))
+    }
+
+    pub fn truthy(&self) -> bool {
+        match self {
+            Value::Text(t) => !t.is_empty() && &**t != "false",
+            Value::Num(n) => *n != 0.0,
+            Value::Bool(b) => *b,
+        }
+    }
+
+    pub fn to_text(&self) -> Cow<'_, str> {
+        match self {
+            Value::Num(n) => Cow::Owned(js_number(*n)),
+            Value::Text(t) => Cow::Borrowed(t),
+            Value::Bool(b) => Cow::Borrowed(if *b { "true" } else { "false" }),
+        }
+    }
+
+    pub fn convert(self, kind: ValueType) -> Result<Value, String> {
+        Ok(match (kind, self) {
+            (ValueType::Number, v) => Value::Num(v.number()?),
+            (ValueType::Text, v @ Value::Text(_)) => v,
+            (ValueType::Text, v) => Value::Text(v.to_text().into()),
+            (ValueType::Boolean, v) => Value::Bool(v.truthy()),
+        })
+    }
+
+    /// `JSON.stringify`.
+    pub fn to_json_text(&self) -> String {
+        match self {
+            Value::Text(t) => serde_json::to_string(&**t).unwrap_or_default(),
+            Value::Num(n) if !n.is_finite() => "null".into(),
+            v => v.to_text().into_owned(),
+        }
+    }
+
+    /// Expression that yields this value.
+    pub fn literal(&self) -> String {
+        let Value::Text(t) = self else { return self.to_text().into_owned() };
+        let mut out = String::with_capacity(t.len() + 2);
+        out.push('"');
+        for c in t.chars() {
+            match c {
+                '\\' | '"' => out.extend(['\\', c]),
+                '\n' => out.push_str("\\n"),
+                '\r' => out.push_str("\\r"),
+                '\t' => out.push_str("\\t"),
+                c => out.push(c),
+            }
+        }
+        out.push('"');
+        out
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Slot {
+    Local(usize),
+    Shared(usize),
+    Unknown,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Op {
+    Or,
+    And,
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Rem,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Func {
+    Min,
+    Max,
+    Round,
+    Floor,
+    Ceil,
+    Abs,
+    Random,
+    Length,
+    Contains,
+    Number,
+    Text,
+}
+
+const FUNCTIONS: &[(&str, Func, usize, usize, &str)] = &[
+    ("min", Func::Min, 1, 20, "min(a, b)"),
+    ("max", Func::Max, 1, 20, "max(a, b)"),
+    ("round", Func::Round, 1, 1, "round(x)"),
+    ("floor", Func::Floor, 1, 1, "floor(x)"),
+    ("ceil", Func::Ceil, 1, 1, "ceil(x)"),
+    ("abs", Func::Abs, 1, 1, "abs(x)"),
+    ("random", Func::Random, 2, 2, "random(from, to)"),
+    ("length", Func::Length, 1, 1, "length(text)"),
+    ("contains", Func::Contains, 2, 2, "contains(text, part)"),
+    ("number", Func::Number, 1, 1, "number(x)"),
+    ("text", Func::Text, 1, 1, "text(x)"),
+];
+
+#[derive(Clone, Debug)]
+pub enum Expr {
+    Value(Value),
+    Var(Arc<str>, Slot),
+    Not(Box<Expr>),
+    Neg(Box<Expr>),
+    Binary(BinOp, Box<Expr>, Box<Expr>),
+    Call(FnRef, Vec<Expr>),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct BinOp(Op);
+#[derive(Clone, Copy, Debug)]
+pub struct FnRef(Func);
+
+const MAX_LENGTH: usize = 1000;
+const MAX_DEPTH: usize = 500;
+const MAX_TEXT: usize = 100_000;
+
+fn is_ident(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_') && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// Why a name cannot be used for a variable.
+pub fn variable_name_error(name: &str) -> Option<String> {
+    if !is_ident(name) {
+        return Some("Use letters, digits and _ only, and do not start with a digit.".into());
+    }
+    if matches!(name, "true" | "false" | "and" | "or" | "not") || FUNCTIONS.iter().any(|f| f.0 == name) {
+        return Some(format!("\"{name}\" is a reserved word."));
+    }
+    (name.len() > 40).then(|| "Use at most 40 characters.".into())
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum Token {
+    Num(f64, String),
+    Str(String, String),
+    Id(String),
+    Op(&'static str),
+    End,
+}
+
+impl Token {
+    fn text(&self) -> &str {
+        match self {
+            Token::Num(_, t) | Token::Str(_, t) | Token::Id(t) => t,
+            Token::Op(t) => t,
+            Token::End => "",
+        }
+    }
+
+    /// Operator symbol, with `and` / `or` / `not` mapped to theirs.
+    fn op(&self) -> Option<&str> {
+        match self {
+            Token::Op(t) => Some(t),
+            Token::Id(t) => match t.as_str() {
+                "and" => Some("&&"),
+                "or" => Some("||"),
+                "not" => Some("!"),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+}
+
+fn tokenize(src: &str) -> Result<Vec<Token>, String> {
+    if src.encode_utf16().count() > MAX_LENGTH {
+        return Err(format!("Expressions can have at most {MAX_LENGTH} characters."));
+    }
+    const SYMBOLS: [&str; 17] =
+        ["==", "!=", "<=", ">=", "&&", "||", "-", "+", "*", "/", "%", "<", ">", "!", "(", ")", ","];
+    let chars: Vec<char> = src.chars().collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if c.is_whitespace() || c == '\u{feff}' {
+            i += 1;
+            continue;
+        }
+        let digit = |at: usize| chars.get(at).is_some_and(char::is_ascii_digit);
+        if digit(i) || (c == '.' && digit(i + 1)) {
+            let start = i;
+            while digit(i) {
+                i += 1;
+            }
+            if chars.get(i) == Some(&'.') && digit(i + 1) {
+                i += 1;
+                while digit(i) {
+                    i += 1;
+                }
+            }
+            let text: String = chars[start..i].iter().collect();
+            // More digits than fit give infinity, reported when evaluated.
+            out.push(Token::Num(text.parse().unwrap_or(f64::INFINITY), text));
+            continue;
+        }
+        if c.is_ascii_alphabetic() || c == '_' {
+            let start = i;
+            while chars.get(i).is_some_and(|c| c.is_ascii_alphanumeric() || *c == '_') {
+                i += 1;
+            }
+            out.push(Token::Id(chars[start..i].iter().collect()));
+            continue;
+        }
+        if c == '"' || c == '\'' {
+            let start = i;
+            let mut text = String::new();
+            i += 1;
+            while i < chars.len() && chars[i] != c {
+                if chars[i] == '\\' && i + 1 < chars.len() {
+                    i += 1;
+                    text.push(match chars[i] {
+                        'n' => '\n',
+                        't' => '\t',
+                        'r' => '\r',
+                        other => other,
+                    });
+                } else {
+                    text.push(chars[i]);
+                }
+                i += 1;
+            }
+            if i >= chars.len() {
+                return Err("A text is missing its closing quote.".into());
+            }
+            i += 1;
+            out.push(Token::Str(text, chars[start..i].iter().collect()));
+            continue;
+        }
+        let rest: String = chars[i..(i + 2).min(chars.len())].iter().collect();
+        match SYMBOLS.iter().find(|s| rest.starts_with(**s)) {
+            Some(s) => {
+                out.push(Token::Op(s));
+                i += s.len();
+            }
+            None if c == '=' => return Err("Use == to compare values.".into()),
+            None => return Err(format!("Unexpected character \"{c}\".")),
+        }
+    }
+    out.push(Token::End);
+    Ok(out)
+}
+
+const LEVELS: [&[(&str, Op)]; 6] = [
+    &[("||", Op::Or)],
+    &[("&&", Op::And)],
+    &[("==", Op::Eq), ("!=", Op::Ne)],
+    &[("<", Op::Lt), ("<=", Op::Le), (">", Op::Gt), (">=", Op::Ge)],
+    &[("+", Op::Add), ("-", Op::Sub)],
+    &[("*", Op::Mul), ("/", Op::Div), ("%", Op::Rem)],
+];
+
+struct Parser {
+    tokens: Vec<Token>,
+    at: usize,
+    depth: usize,
+}
+
+impl Parser {
+    fn op(&self) -> Option<&str> {
+        self.tokens[self.at].op()
+    }
+
+    fn enter(&mut self) -> Result<(), String> {
+        self.depth += 1;
+        if self.depth > MAX_DEPTH {
+            return Err("The expression is nested too deeply.".into());
+        }
+        Ok(())
+    }
+
+    fn close(&mut self) -> Result<(), String> {
+        if self.op() == Some(")") {
+            self.at += 1;
+            return Ok(());
+        }
+        Err(match &self.tokens[self.at] {
+            Token::End => "Expected \")\" at the end.".into(),
+            t => format!("Expected \")\" before \"{}\".", t.text()),
+        })
+    }
+
+    fn binary(&mut self, level: usize) -> Result<Expr, String> {
+        let Some(ops) = LEVELS.get(level) else { return self.unary() };
+        self.enter()?;
+        let mut a = self.binary(level + 1)?;
+        while let Some(op) = self.op().and_then(|t| ops.iter().find(|(s, _)| *s == t)).map(|(_, op)| *op) {
+            self.at += 1;
+            a = Expr::Binary(BinOp(op), Box::new(a), Box::new(self.binary(level + 1)?));
+        }
+        self.depth -= 1;
+        Ok(a)
+    }
+
+    fn unary(&mut self) -> Result<Expr, String> {
+        let wrap: fn(Box<Expr>) -> Expr = match self.op() {
+            Some("-") => Expr::Neg,
+            Some("!") => Expr::Not,
+            _ => return self.primary(),
+        };
+        self.at += 1;
+        self.enter()?;
+        let inner = self.unary()?;
+        self.depth -= 1;
+        Ok(wrap(Box::new(inner)))
+    }
+
+    fn primary(&mut self) -> Result<Expr, String> {
+        let token = self.tokens[self.at].clone();
+        match token {
+            Token::Num(n, _) => {
+                self.at += 1;
+                Ok(Expr::Value(Value::Num(n)))
+            }
+            Token::Str(s, _) => {
+                self.at += 1;
+                Ok(Expr::Value(Value::Text(s.into())))
+            }
+            Token::Id(ref name) if token.op().is_none() => {
+                self.at += 1;
+                if name == "true" || name == "false" {
+                    return Ok(Expr::Value(Value::Bool(name == "true")));
+                }
+                if self.op() != Some("(") {
+                    return Ok(Expr::Var(name.as_str().into(), Slot::Unknown));
+                }
+                self.at += 1;
+                let mut args = Vec::new();
+                if self.op() != Some(")") {
+                    args.push(self.binary(0)?);
+                    while self.op() == Some(",") {
+                        self.at += 1;
+                        args.push(self.binary(0)?);
+                    }
+                }
+                self.close()?;
+                let Some((_, func, min, max, usage)) = FUNCTIONS.iter().find(|f| f.0 == name) else {
+                    return Err(format!("Unknown function \"{name}\"."));
+                };
+                if args.len() < *min || args.len() > *max {
+                    return Err(format!("Use {usage}."));
+                }
+                Ok(Expr::Call(FnRef(*func), args))
+            }
+            _ if token.op() == Some("(") => {
+                self.at += 1;
+                let inner = self.binary(0)?;
+                self.close()?;
+                Ok(inner)
+            }
+            Token::End if self.at == 0 => Err("Enter a value or expression.".into()),
+            Token::End => Err("The expression is incomplete.".into()),
+            t => Err(format!("Unexpected \"{}\".", t.text())),
+        }
+    }
+}
+
+pub fn unknown_variable(name: &str) -> String {
+    format!("Unknown variable \"{name}\". Put text in quotes: \"{name}\".")
+}
+
+pub trait Env {
+    fn get(&self, slot: Slot) -> Option<Value>;
+    fn random(&mut self) -> f64;
+}
+
+impl Expr {
+    pub fn parse(src: &str) -> Result<Expr, String> {
+        let mut p = Parser { tokens: tokenize(src)?, at: 0, depth: 0 };
+        let expr = p.binary(0)?;
+        match &p.tokens[p.at] {
+            Token::End => Ok(expr),
+            t => Err(format!("Unexpected \"{}\".", t.text())),
+        }
+    }
+
+    /// Visits the variables from left to right.
+    pub fn each_var(&mut self, f: &mut impl FnMut(&Arc<str>, &mut Slot)) {
+        match self {
+            Expr::Value(_) => {}
+            Expr::Var(name, slot) => f(name, slot),
+            Expr::Not(a) | Expr::Neg(a) => a.each_var(f),
+            Expr::Binary(_, a, b) => {
+                a.each_var(f);
+                b.each_var(f);
+            }
+            Expr::Call(_, args) => args.iter_mut().for_each(|a| a.each_var(f)),
+        }
+    }
+
+    pub fn eval(&self, env: &mut impl Env) -> Result<Value, String> {
+        match self.run(env)? {
+            Value::Num(n) if !n.is_finite() => Err("The result is not a finite number.".into()),
+            v => Ok(v),
+        }
+    }
+
+    fn run(&self, env: &mut impl Env) -> Result<Value, String> {
+        match self {
+            Expr::Value(v) => Ok(v.clone()),
+            Expr::Var(name, slot) => env.get(*slot).ok_or_else(|| unknown_variable(name)),
+            Expr::Not(a) => Ok(Value::Bool(!a.run(env)?.truthy())),
+            Expr::Neg(a) => Ok(Value::Num(-a.run(env)?.number()?)),
+            Expr::Call(f, args) => {
+                let args = args.iter().map(|a| a.run(env)).collect::<Result<Vec<_>, _>>()?;
+                call(f.0, &args, env)
+            }
+            Expr::Binary(op, a, b) => {
+                let a = a.run(env)?;
+                match op.0 {
+                    Op::And => return Ok(Value::Bool(a.truthy() && b.run(env)?.truthy())),
+                    Op::Or => return Ok(Value::Bool(a.truthy() || b.run(env)?.truthy())),
+                    _ => {}
+                }
+                binary(op.0, a, b.run(env)?)
+            }
+        }
+    }
+}
+
+fn same(a: &Value, b: &Value) -> bool {
+    if std::mem::discriminant(a) == std::mem::discriminant(b) {
+        a == b
+    } else {
+        a.to_text() == b.to_text()
+    }
+}
+
+fn binary(op: Op, a: Value, b: Value) -> Result<Value, String> {
+    let texts = (matches!(a, Value::Text(_)), matches!(b, Value::Text(_)));
+    match op {
+        Op::Eq => return Ok(Value::Bool(same(&a, &b))),
+        Op::Ne => return Ok(Value::Bool(!same(&a, &b))),
+        Op::Add if texts.0 || texts.1 => {
+            let text = format!("{}{}", a.to_text(), b.to_text());
+            if text.len() > MAX_TEXT && text.encode_utf16().count() > MAX_TEXT {
+                return Err("The text is too long.".into());
+            }
+            return Ok(Value::Text(text.into()));
+        }
+        Op::Lt | Op::Le | Op::Gt | Op::Ge if texts == (true, true) => {
+            return Ok(Value::Bool(ordered(op, a.to_text().encode_utf16().cmp(b.to_text().encode_utf16()))));
+        }
+        _ => {}
+    }
+    let (x, y) = (a.number()?, b.number()?);
+    if matches!(op, Op::Div | Op::Rem) && y == 0.0 {
+        return Err("Division by zero.".into());
+    }
+    Ok(match op {
+        Op::Add => Value::Num(x + y),
+        Op::Sub => Value::Num(x - y),
+        Op::Mul => Value::Num(x * y),
+        Op::Div => Value::Num(x / y),
+        Op::Rem => Value::Num(x % y),
+        _ => Value::Bool(ordered(op, x.partial_cmp(&y).unwrap_or(Ordering::Equal))),
+    })
+}
+
+fn ordered(op: Op, ord: Ordering) -> bool {
+    match op {
+        Op::Lt => ord.is_lt(),
+        Op::Le => ord.is_le(),
+        Op::Gt => ord.is_gt(),
+        _ => ord.is_ge(),
+    }
+}
+
+fn call(f: Func, args: &[Value], env: &mut impl Env) -> Result<Value, String> {
+    let n = |i: usize| args[i].number();
+    Ok(match f {
+        Func::Min | Func::Max => {
+            let mut best = n(0)?;
+            for i in 1..args.len() {
+                let x = n(i)?;
+                best = if f == Func::Min { best.min(x) } else { best.max(x) };
+            }
+            Value::Num(best)
+        }
+        Func::Round => Value::Num(js_round(n(0)?)),
+        Func::Floor => Value::Num(n(0)?.floor()),
+        Func::Ceil => Value::Num(n(0)?.ceil()),
+        Func::Abs => Value::Num(n(0)?.abs()),
+        Func::Random => {
+            let (a, b) = (n(0)?, n(1)?);
+            let (lo, hi) = (a.min(b).ceil(), a.max(b).floor());
+            Value::Num(hi.min(lo + (env.random() * (hi - lo + 1.0)).floor()))
+        }
+        Func::Length => Value::Num(args[0].to_text().encode_utf16().count() as f64),
+        Func::Contains => Value::Bool(args[0].to_text().contains(&*args[1].to_text())),
+        Func::Number => Value::Num(n(0)?),
+        Func::Text => Value::Text(args[0].to_text().into()),
+    })
+}
+
+/// Syntax problems and unknown variables, or `None` when the expression can run.
+pub fn expression_error(src: &str, known: &HashSet<&str>) -> Option<String> {
+    let mut expr = match Expr::parse(src) {
+        Ok(e) => e,
+        Err(e) => return Some(e),
+    };
+    let mut problem = None;
+    expr.each_var(&mut |name, _| {
+        if problem.is_none() && !known.contains(&**name) {
+            problem = Some(unknown_variable(name));
+        }
+    });
+    problem
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct NoVars;
+    impl Env for NoVars {
+        fn get(&self, _: Slot) -> Option<Value> {
+            None
+        }
+        fn random(&mut self) -> f64 {
+            0.5
+        }
+    }
+
+    fn eval(src: &str) -> Result<Value, String> {
+        Expr::parse(src)?.eval(&mut NoVars)
+    }
+
+    #[test]
+    fn deep_nesting_is_an_error_not_a_crash() {
+        assert!(eval(&"(".repeat(900)).unwrap_err().contains("nested too deeply"));
+        assert!(eval(&"-".repeat(900)).unwrap_err().contains("nested too deeply"));
+        assert_eq!(eval(&vec!["1"; 500].join("+")), Ok(Value::Num(500.0)));
+        assert!(eval(&"1".repeat(400)).is_err(), "infinite literal");
+    }
+
+    #[test]
+    fn literals_round_trip() {
+        for v in [Value::from("a \"b\" \\ \n\t"), Value::Num(-1.5), Value::Bool(true)] {
+            assert_eq!(eval(&v.literal()), Ok(v));
+        }
+    }
+}
