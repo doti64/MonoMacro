@@ -2,11 +2,12 @@
 //! indices, variables become slots, and expressions, parameters and log
 //! summaries are prepared once instead of on every execution.
 
-use crate::actions::{self, ActionDef, Field, Op, Role};
+use crate::actions::{self, ActionDef, Field, FieldKind, Op, Role};
 use crate::condition::{parse_hex, Condition};
 use crate::expr::{Expr, Slot, Value, ValueType};
 use crate::model::{Action, Asset, Body, Macro, ScriptInfo, Variable};
-use crate::util::{js_round, loose_num, text, Params};
+use crate::modules::Call;
+use crate::util::{js_round, loose_num, text, texts, Params};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -51,6 +52,13 @@ pub struct Step {
     pub enabled: bool,
     pub next: Option<usize>,
     pub work: Work,
+    /// For steps that let the macro go on when they fail.
+    pub on_error: Option<Recover>,
+}
+
+pub struct Recover {
+    /// Variable for the message; empty text when the step succeeds.
+    pub store: Option<(Arc<str>, Slot)>,
 }
 
 pub enum Work {
@@ -83,6 +91,8 @@ pub struct Prepared {
 pub enum Run {
     Op(Op),
     Set { name: Arc<str>, slot: Slot, value: Source },
+    /// With the image variables it uses and those for its results, by parameter key.
+    Module { call: Call, images: Vec<(Arc<str>, Slot)>, outputs: Vec<(&'static str, Arc<str>, Slot)> },
 }
 
 pub enum LoopCode {
@@ -157,9 +167,27 @@ impl Scope<'_> {
         Ok(expr)
     }
 
+    fn outputs(&self, kind: &str, params: &Params) -> Vec<(&'static str, Arc<str>, Slot)> {
+        let chosen = actions::def(kind).fields.iter().filter(|f| matches!(f.kind, FieldKind::Output | FieldKind::ImageOutput));
+        chosen.map(|f| (f.key, text(params, f.key, ""))).filter(|(_, name)| !name.is_empty()).map(|(key, name)| (key, name.into(), self.slot(name))).collect()
+    }
+
+    fn images(&self, kind: &str, params: &Params) -> Vec<(Arc<str>, Slot)> {
+        let fields = actions::def(kind).fields.iter().filter(|f| matches!(f.kind, FieldKind::Images(_)));
+        fields.flat_map(|f| texts(params, f.key)).map(|name| (name.into(), self.slot(name))).collect()
+    }
+
+    fn recover(&self, def: &ActionDef, params: &Params) -> Option<Recover> {
+        (def.field("onError").is_some() && text(params, "onError", "") == "continue").then(|| {
+            let name = text(params, "errorTo", "");
+            Recover { store: (!name.is_empty()).then(|| (name.into(), self.slot(name))) }
+        })
+    }
+
     pub fn prepare(&self, kind: &str, params: &Params) -> Prepared {
         let run = actions::build(kind, params).map(|op| match op {
             Op::SetVariable { name, source } => Run::Set { slot: self.slot(&name), value: self.parse(&source), name },
+            Op::Module(call) => Run::Module { call, images: self.images(kind, params), outputs: self.outputs(kind, params) },
             op => Run::Op(op),
         });
         Prepared { summary: actions::summary(kind, params), run }
@@ -229,6 +257,7 @@ fn script(mac: &Macro, info: &ScriptInfo, body: &Body, shared: &[SlotDef], targe
                 def,
                 enabled: a.enabled,
                 next: def.primary().and_then(link),
+                on_error: scope.recover(def, &a.params),
                 work: work(mac, a, def, &scope, targets, link),
             }
         })

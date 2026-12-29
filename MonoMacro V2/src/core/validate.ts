@@ -32,7 +32,9 @@ export function validateActionInstance(action: ActionInstance, context?: StepCon
 /** Problems with the variables, calls and assets a step refers to. */
 function contextError(action: ActionInstance, { macro, info }: StepContext): string | null {
   const def = getDef(action.type);
-  const names = new Set(variablesInScope(macro, info).map((v) => v.def.name));
+  const scope = variablesInScope(macro, info);
+  const names = new Set(scope.map((v) => v.def.name));
+  const isImage = (name: string): boolean => scope.find((v) => v.def.name === name)?.def.type === 'image';
 
   for (const [key, source] of Object.entries(action.bindings ?? {})) {
     const field = def.params.find((f) => f.key === key);
@@ -45,8 +47,13 @@ function contextError(action: ActionInstance, { macro, info }: StepContext): str
     if (field.type === 'expression') {
       const problem = expressionError(String(value ?? ''), names);
       if (problem) return `${field.label}: ${problem}`;
-    } else if (field.type === 'variable' && !names.has(String(value))) {
+    } else if ((field.type === 'variable' || (field.type === 'output' && value)) && !names.has(String(value))) {
       return `Variable "${String(value)}" does not exist here.`;
+    } else if (field.type === 'output' && value && isImage(String(value)) !== (field.valueType === 'image')) {
+      return field.valueType === 'image' ? `Variable "${String(value)}" is not an image variable.` : `Variable "${String(value)}" is for images. Choose another one.`;
+    } else if (field.type === 'images' && Array.isArray(value)) {
+      const wrong = value.map(String).find((name) => !isImage(name));
+      if (wrong !== undefined) return names.has(wrong) ? `Variable "${wrong}" is not an image variable.` : `Variable "${wrong}" does not exist here.`;
     } else if (field.type === 'condition' && isRecord(value) && value.type === 'expr') {
       const problem = expressionError(String(value.expression ?? ''), names);
       if (problem) return `${field.label}: ${problem}`;

@@ -285,7 +285,7 @@ export function variablesInScope(macro: Macro, info: ScriptInfo): ScopedVariable
 }
 
 export function defaultValue(type: ValueType): Value {
-  return type === 'number' ? 0 : type === 'text' ? '' : false;
+  return type === 'number' ? 0 : type === 'boolean' ? false : '';
 }
 
 /** Variable lists of a scope. `scriptId` null means the shared variables. */
@@ -363,7 +363,8 @@ function renameInAction(action: ActionInstance, from: string, to: string): Actio
   for (const field of getDef(action.type).params) {
     const v = params[field.key];
     if (field.type === 'expression' && typeof v === 'string') params[field.key] = expr(v);
-    else if (field.type === 'variable' && typeof v === 'string') params[field.key] = variable(v);
+    else if (field.type === 'images' && Array.isArray(v)) params[field.key] = v.map((name) => (typeof name === 'string' ? variable(name) : name));
+    else if ((field.type === 'variable' || field.type === 'output') && typeof v === 'string') params[field.key] = variable(v);
     else if (field.type === 'condition' && isRecord(v) && typeof v.expression === 'string') params[field.key] = { ...v, expression: expr(v.expression) };
   }
   if (isCall(action)) {

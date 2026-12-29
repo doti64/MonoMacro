@@ -71,14 +71,17 @@ function VariableRow({ doc, scriptId, list, def }: { doc: Macro; scriptId: strin
         aria-label={`Type of ${def.name}`}
         onChange={(e) => {
           const type = e.target.value as ValueType;
-          update({ type, value: type === 'text' ? String(def.value) : defaultValue(type) });
+          update({ type, value: type === 'text' && def.type !== 'image' ? String(def.value) : defaultValue(type) });
         }}
       >
         <option value="number">number</option>
         <option value="text">text</option>
         <option value="boolean">yes/no</option>
+        <option value="image">image</option>
       </select>
-      {def.type === 'boolean' ? (
+      {def.type === 'image' ? (
+        <input className="input input-sm" value="" placeholder="no image" disabled aria-label={`Value of ${def.name}`} title="Filled during a run, for example by Capture screen" />
+      ) : def.type === 'boolean' ? (
         <select className="select" value={String(def.value)} aria-label={`Value of ${def.name}`} onChange={(e) => update({ value: e.target.value === 'true' })}>
           <option value="false">false</option>
           <option value="true">true</option>

@@ -2,6 +2,36 @@
 import type { ComponentType, CSSProperties } from 'react';
 import {
   Activity,
+  CircleX,
+  FolderOpen,
+  GraduationCap,
+  ImagePlus,
+  Info,
+  Save,
+  ScanEye,
+  ScanSearch,
+  Camera,
+  ImageDown,
+  ImageUp,
+  MessagesSquare,
+  Scaling,
+  Download,
+  FileCheck,
+  FilePenLine,
+  FileSearch,
+  FileSymlink,
+  FileText,
+  Files,
+  FolderPlus,
+  FolderSync,
+  FolderTree,
+  Globe,
+  Inbox,
+  Plug,
+  Send,
+  Trash2,
+  Unplug,
+  Upload,
   ArrowDownToLine,
   ArrowUpToLine,
   Blocks,
@@ -84,6 +114,36 @@ const ACTION_ICONS: Record<string, IconComponent> = {
   return: CornerUpLeft,
   variable: Variable,
   asset: FileImage,
+  'file-read': FileText,
+  'file-write': FilePenLine,
+  'file-copy': Files,
+  'file-move': FileSymlink,
+  'file-delete': Trash2,
+  'folder-new': FolderPlus,
+  'file-check': FileCheck,
+  'folder-list': FolderTree,
+  'file-info': FileSearch,
+  'folder-watch': FolderSync,
+  http: Globe,
+  download: Download,
+  upload: Upload,
+  'socket-open': Plug,
+  'socket-send': Send,
+  'socket-receive': Inbox,
+  'socket-close': Unplug,
+  capture: Camera,
+  'image-resize': Scaling,
+  'image-save': ImageDown,
+  'image-load': ImageUp,
+  discord: MessagesSquare,
+  'vision-create': ScanEye,
+  'vision-add': ImagePlus,
+  'vision-train': GraduationCap,
+  'vision-save': Save,
+  'vision-load': FolderOpen,
+  'vision-detect': ScanSearch,
+  'vision-info': Info,
+  'vision-close': CircleX,
   unknown: CircleHelp
 };
 
@@ -123,6 +183,11 @@ const CATEGORY_COLORS: Record<string, string> = {
   Scripts: '#8fa8ff',
   Custom: '#e0b04c',
   System: '#4fd1c5',
+  Files: '#d9a066',
+  Network: '#6cc4ee',
+  Screen: '#7fd17a',
+  Discord: '#8b93f8',
+  Recognition: '#e58fd0',
   Unknown: '#ff7a6b'
 };
 
@@ -165,7 +230,7 @@ export function MacroGlyph({ icon, size = 18, color, style, ...rest }: { icon: s
   return <Component size={size} strokeWidth={1.8} style={s} {...rest} />;
 }
 
-export const CATEGORY_ORDER = ['Mouse', 'Keyboard', 'Timing', 'Control Flow', 'Variables', 'Scripts', 'Custom', 'System'];
+export const CATEGORY_ORDER = ['Mouse', 'Keyboard', 'Timing', 'Control Flow', 'Variables', 'Scripts', 'Custom', 'System', 'Files', 'Network', 'Screen', 'Discord', 'Recognition'];
 
 export function categoryColor(category: string): string {
   return CATEGORY_COLORS[category] ?? '#9aa7b8';

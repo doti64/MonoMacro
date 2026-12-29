@@ -18,7 +18,7 @@ program (`crates/core/src/program.rs`), so the format has no influence on speed.
 | Version | Content |
 | --- | --- |
 | 1 | One list of steps. Written whenever a macro needs nothing newer. |
-| 2 | Adds `entry`, `scripts`, `operations`, `variables`, `assets`, computed parameters and expression conditions. |
+| 2 | Adds `entry`, `scripts`, `operations`, `variables`, `assets`, computed parameters, expression conditions, image variables, and file, network, screen, Discord and recognition steps. MonoMacro 1 reads such files, but does not know these steps and image variables. |
 
 Files with a higher version are refused. Anything damaged that can be repaired is
 repaired when a file is read, and reported to the user.
@@ -33,7 +33,7 @@ repaired when a file is read, and reported to the user.
 | `actions`, `connections`, `groups` | Steps of the main script |
 | `entry` | Name and variables of the main script (version 2) |
 | `scripts`, `operations` | Further scripts and custom operations, each with its own `actions`, `connections` and `groups` (version 2) |
-| `variables` | Shared variables (version 2) |
+| `variables` | Shared variables (version 2). Their `type` is `number`, `text`, `boolean` or `image`; images are never saved, so their `value` is empty |
 | `assets` | Embedded files, base64 encoded; 2 MB each, 10 MB together (version 2) |
 | `stats` | Run statistics |
 
@@ -43,7 +43,7 @@ repaired when a file is read, and reported to the user.
 | --- | --- |
 | `id` | Unique in the macro |
 | `type` | For example `mouse.click`, `key.press`, `flow.loop`, `script.call` |
-| `params` | Parameters of that type, see `crates/core/src/actions.rs` |
+| `params` | Parameters of that type, see `crates/core/src/actions.rs` and `modules.rs` |
 | `bindings` | Parameters that are calculated: parameter → expression |
 | `enabled`, `label`, `note` | As shown in the editor |
 | `order` | Position in the timeline |

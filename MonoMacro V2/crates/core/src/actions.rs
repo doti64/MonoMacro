@@ -3,6 +3,7 @@
 //! `src/core/actions`; both sides must agree on types, parameters and limits.
 
 use crate::expr::{Expr, Value};
+use crate::modules;
 use crate::keys::{parse_combo, Combo, Key};
 use crate::util::{flag, format_ms, js_number, js_round, loose_num, num, text, truncate, Params};
 use serde_json::{json, Value as Json};
@@ -36,6 +37,14 @@ pub enum FieldKind {
     Variable,
     Expression,
     Asset,
+    /// A variable that receives a value; may be left empty.
+    Output,
+    /// The same for an image.
+    ImageOutput,
+    /// Names of image variables, at most this many.
+    Images(usize),
+    /// Id of a webhook in the settings.
+    Webhook,
 }
 
 pub struct Field {
@@ -70,10 +79,10 @@ impl ActionDef {
 const NEXT: &[Port] = &[Port { id: "out", nested: false }];
 const NO_LIMIT: f64 = f64::INFINITY;
 
-const fn field(key: &'static str, label: &'static str, kind: FieldKind) -> Field {
+pub(crate) const fn field(key: &'static str, label: &'static str, kind: FieldKind) -> Field {
     Field { key, label, kind }
 }
-const fn int(key: &'static str, label: &'static str, min: f64, max: f64) -> Field {
+pub(crate) const fn int(key: &'static str, label: &'static str, min: f64, max: f64) -> Field {
     field(key, label, FieldKind::Number { min, max, integer: true })
 }
 const fn px(key: &'static str, label: &'static str) -> Field {
@@ -82,7 +91,7 @@ const fn px(key: &'static str, label: &'static str) -> Field {
 const fn duration(max: f64) -> Field {
     field("duration", "Duration", FieldKind::Number { min: 0.0, max, integer: false })
 }
-const fn action(kind: &'static str, title: &'static str, fields: &'static [Field]) -> ActionDef {
+pub(crate) const fn action(kind: &'static str, title: &'static str, fields: &'static [Field]) -> ActionDef {
     ActionDef { kind, title, role: Role::Action, outputs: NEXT, fields }
 }
 const fn jump(kind: &'static str, title: &'static str, role: Role) -> ActionDef {
@@ -179,7 +188,7 @@ static ACTIONS: &[ActionDef] = &[
 static UNKNOWN: ActionDef = action("", "Unknown action", &[]);
 
 pub fn find(kind: &str) -> Option<&'static ActionDef> {
-    ACTIONS.iter().find(|d| d.kind == kind)
+    ACTIONS.iter().chain(modules::ACTIONS).find(|d| d.kind == kind)
 }
 
 /// Definition lookup that never fails: unknown types look like a plain step.
@@ -208,7 +217,7 @@ pub fn defaults(kind: &str) -> Params {
         "script.call" | "custom.run" => json!({ "target": "", "args": {}, "results": {} }),
         "system.open" => json!({ "target": "" }),
         "system.asset" => json!({ "asset": "" }),
-        _ => json!({}),
+        _ => modules::defaults(kind).unwrap_or_else(|| json!({})),
     };
     match value {
         Json::Object(map) => map,
@@ -221,6 +230,9 @@ pub fn defaults(kind: &str) -> Params {
 /// Converts a computed value to what the parameter accepts.
 pub fn to_param(field: &Field, value: &Value) -> Result<Json, String> {
     let shown = value.to_text();
+    if matches!(value, Value::Image(_)) {
+        return Err(format!("{} cannot be an image.", field.label));
+    }
     match field.kind {
         FieldKind::Number { min, max, integer } => {
             let n = value.number()?.max(min).min(max);
@@ -264,6 +276,7 @@ pub fn validate(kind: &str, p: &Params) -> Option<String> {
         "var.set" => Expr::parse(text(p, "value", "")).err(),
         "system.open" => need("target", "Enter a file path or URL to open."),
         "system.clipboard" => text(p, "text", "").is_empty().then(|| "Enter the text to copy.".into()),
+        kind if modules::is_module(kind) => modules::build(kind, p).err(),
         "system.asset" => text(p, "asset", "").is_empty().then(|| "Choose an asset.".into()),
         _ => None,
     }
@@ -337,6 +350,7 @@ pub enum Op {
     Open(String),
     CopyText(String),
     CopyAsset(String),
+    Module(modules::Call),
 }
 
 pub fn build(kind: &str, p: &Params) -> Result<Op, String> {
@@ -388,6 +402,7 @@ pub fn build(kind: &str, p: &Params) -> Result<Op, String> {
         },
         "system.clipboard" => Op::CopyText(text(p, "text", "").into()),
         "system.asset" => Op::CopyAsset(text(p, "asset", "").into()),
+        kind if modules::is_module(kind) => Op::Module(modules::build(kind, p)?),
         _ => return Err(format!("Action type \"{kind}\" is not installed in this version of MonoMacro.")),
     })
 }
@@ -469,6 +484,6 @@ pub fn summary(kind: &str, p: &Params) -> String {
             t => format!("Copy \"{}\" to clipboard", truncate(t, 36)),
         },
         "system.asset" => "Copy asset to clipboard".into(),
-        _ => def(kind).title.into(),
+        _ => modules::summary(kind, p).unwrap_or_else(|| def(kind).title.into()),
     }
 }

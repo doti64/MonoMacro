@@ -3,6 +3,7 @@
 use crate::core::{Core, DebugCommand, RunInfo, RunRequest};
 use crate::events::Batch;
 use crate::window;
+use monomacro_modules::Webhook;
 use monomacro_core::io;
 use monomacro_core::model::{Folder, Macro};
 use monomacro_core::store::{atomic_write, Recovery, Settings};
@@ -135,6 +136,24 @@ pub fn settings_update(app: App, patch: Map<String, Json>) -> Result<Settings, S
     app.store.lock().update_settings(patch)
 }
 
+/* ---- Webhooks ---- */
+
+/// Only ids and names; the addresses never go back to the interface.
+#[tauri::command(async)]
+pub fn webhooks_list(app: App) -> Vec<Webhook> {
+    app.webhooks.list()
+}
+
+#[tauri::command(async)]
+pub fn webhooks_save(app: App, name: String, address: String) -> Result<Webhook, String> {
+    app.webhooks.save(&name, &address)
+}
+
+#[tauri::command(async)]
+pub fn webhooks_remove(app: App, id: String) -> Result<(), String> {
+    app.webhooks.remove(&id)
+}
+
 /* ---- Files ---- */
 
 #[derive(Default, Serialize)]
@@ -220,6 +239,11 @@ pub fn files_export(app: AppHandle, window: WebviewWindow, macros: Vec<Macro>) -
         }
     }
     out
+}
+
+#[tauri::command(async)]
+pub fn files_pick_folder(window: WebviewWindow) -> Option<PathBuf> {
+    window.dialog().file().set_parent(&window).set_title("Allow a folder for macros").blocking_pick_folder()?.into_path().ok()
 }
 
 #[tauri::command(async)]

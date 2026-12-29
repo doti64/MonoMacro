@@ -3,7 +3,9 @@
 //! Expressions are parsed once and interpreted; variables are resolved to
 //! slots when a macro is compiled. Mirrors `src/core/expressions.ts`.
 
+use crate::picture::Image;
 use crate::util::{js_number, js_round, parse_js_number};
+use serde_json::Value as Json;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::borrow::Cow;
 use std::cmp::Ordering;
@@ -15,6 +17,7 @@ pub enum Value {
     Num(f64),
     Text(Arc<str>),
     Bool(bool),
+    Image(Image),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -24,6 +27,7 @@ pub enum ValueType {
     Number,
     Text,
     Boolean,
+    Image,
 }
 
 impl Default for Value {
@@ -44,6 +48,8 @@ impl Serialize for Value {
             Value::Num(n) => crate::model::ser_num(n, s),
             Value::Text(t) => s.serialize_str(t),
             Value::Bool(b) => s.serialize_bool(*b),
+            // Images only exist during a run.
+            Value::Image(_) => s.serialize_str(""),
         }
     }
 }
@@ -70,6 +76,7 @@ impl Value {
             ValueType::Number => Value::Num(0.0),
             ValueType::Text => Value::Text("".into()),
             ValueType::Boolean => Value::Bool(false),
+            ValueType::Image => Value::Image(None),
         }
     }
 
@@ -78,6 +85,7 @@ impl Value {
             Value::Bool(b) => return Ok(f64::from(u8::from(*b))),
             Value::Num(n) => n.is_finite().then_some(*n),
             Value::Text(t) => parse_js_number(t),
+            Value::Image(_) => return Err("An image is not a number.".into()),
         };
         n.ok_or_else(|| format!("{} is not a number.", self.to_json_text()))
     }
@@ -87,6 +95,7 @@ impl Value {
             Value::Text(t) => !t.is_empty() && &**t != "false",
             Value::Num(n) => *n != 0.0,
             Value::Bool(b) => *b,
+            Value::Image(i) => i.is_some(),
         }
     }
 
@@ -95,11 +104,17 @@ impl Value {
             Value::Num(n) => Cow::Owned(js_number(*n)),
             Value::Text(t) => Cow::Borrowed(t),
             Value::Bool(b) => Cow::Borrowed(if *b { "true" } else { "false" }),
+            Value::Image(None) => Cow::Borrowed(""),
+            Value::Image(Some(i)) => Cow::Owned(format!("image {}", i.size())),
         }
     }
 
     pub fn convert(self, kind: ValueType) -> Result<Value, String> {
         Ok(match (kind, self) {
+            (ValueType::Image, v @ Value::Image(_)) => v,
+            (ValueType::Image, Value::Text(t)) if t.is_empty() => Value::Image(None),
+            (ValueType::Image, _) => return Err("Only an image can be stored in an image variable.".into()),
+            (ValueType::Text, Value::Image(_)) => return Err("An image can only be stored in an image variable.".into()),
             (ValueType::Number, v) => Value::Num(v.number()?),
             (ValueType::Text, v @ Value::Text(_)) => v,
             (ValueType::Text, v) => Value::Text(v.to_text().into()),
@@ -112,13 +127,14 @@ impl Value {
         match self {
             Value::Text(t) => serde_json::to_string(&**t).unwrap_or_default(),
             Value::Num(n) if !n.is_finite() => "null".into(),
+            Value::Image(None) => "no image".into(),
             v => v.to_text().into_owned(),
         }
     }
 
     /// Expression that yields this value.
     pub fn literal(&self) -> String {
-        let Value::Text(t) = self else { return self.to_text().into_owned() };
+        let Value::Text(t) = self else { return if matches!(self, Value::Image(None)) { "no image".into() } else { self.to_text().into_owned() } };
         let mut out = String::with_capacity(t.len() + 2);
         out.push('"');
         for c in t.chars() {
@@ -172,6 +188,11 @@ enum Func {
     Contains,
     Number,
     Text,
+    Json,
+    JsonCount,
+    IsJson,
+    Quote,
+    Encode,
 }
 
 const FUNCTIONS: &[(&str, Func, usize, usize, &str)] = &[
@@ -186,7 +207,15 @@ const FUNCTIONS: &[(&str, Func, usize, usize, &str)] = &[
     ("contains", Func::Contains, 2, 2, "contains(text, part)"),
     ("number", Func::Number, 1, 1, "number(x)"),
     ("text", Func::Text, 1, 1, "text(x)"),
+    ("json", Func::Json, 1, 2, "json(text, \"path\")"),
+    ("json_count", Func::JsonCount, 1, 2, "json_count(text, \"path\")"),
+    ("is_json", Func::IsJson, 1, 1, "is_json(text)"),
+    ("quote", Func::Quote, 1, 1, "quote(text)"),
+    ("encode", Func::Encode, 1, 1, "encode(text)"),
 ];
+/// Functions up to here cannot be variable names. Macros may already have
+/// variables with the names of newer ones, which works too: only `name(` is a call.
+const RESERVED: usize = 11;
 
 #[derive(Clone, Debug)]
 pub enum Expr {
@@ -217,7 +246,7 @@ pub fn variable_name_error(name: &str) -> Option<String> {
     if !is_ident(name) {
         return Some("Use letters, digits and _ only, and do not start with a digit.".into());
     }
-    if matches!(name, "true" | "false" | "and" | "or" | "not") || FUNCTIONS.iter().any(|f| f.0 == name) {
+    if matches!(name, "true" | "false" | "and" | "or" | "not") || FUNCTIONS[..RESERVED].iter().any(|f| f.0 == name) {
         return Some(format!("\"{name}\" is a reserved word."));
     }
     (name.len() > 40).then(|| "Use at most 40 characters.".into())
@@ -560,6 +589,52 @@ fn ordered(op: Op, ord: Ordering) -> bool {
     }
 }
 
+/// The part of a JSON text at a path like `items[0].name`; `null` if there is none.
+fn json_part(args: &[Value]) -> Result<Json, String> {
+    let source = args[0].to_text();
+    // Nothing was received yet, e.g. because a dry run skips the request.
+    if source.trim().is_empty() {
+        return Ok(Json::Null);
+    }
+    let mut at: Json = serde_json::from_str(source.trim_start_matches('\u{feff}')).map_err(|e| format!("The text is not valid JSON: {e}."))?;
+    let path = args.get(1).map(Value::to_text).unwrap_or_default();
+    let mut rest = &*path;
+    while !rest.is_empty() {
+        let key;
+        if let Some(inner) = rest.strip_prefix('[') {
+            let bad = || format!("\"{path}\" is not a valid path. Use a path like \"items[0].name\".");
+            // Names with special characters: ["first.name"]
+            if inner.starts_with('"') {
+                let mut names = serde_json::Deserializer::from_str(inner).into_iter::<String>();
+                key = names.next().and_then(Result::ok).ok_or_else(bad)?;
+                rest = inner[names.byte_offset()..].strip_prefix(']').ok_or_else(bad)?;
+            } else {
+                let (index, after) = inner.split_once(']').ok_or_else(bad)?;
+                (key, rest) = (index.trim().to_owned(), after);
+            }
+        } else {
+            let end = rest.find(['.', '[']).unwrap_or(rest.len());
+            (key, rest) = (rest[..end].to_owned(), &rest[end..]);
+        }
+        rest = rest.strip_prefix('.').unwrap_or(rest);
+        at = match &mut at {
+            Json::Object(map) => map.get_mut(&key).map(Json::take),
+            Json::Array(list) => key.parse::<usize>().ok().and_then(|i| list.get_mut(i)).map(Json::take),
+            _ => None,
+        }
+        .unwrap_or(Json::Null);
+    }
+    Ok(at)
+}
+
+/// Objects and lists stay JSON text, so that `json` can be used on them again.
+fn json_value(v: &Json) -> Value {
+    match v {
+        Json::Null => Value::Text("".into()),
+        v => Value::from_json(v).unwrap_or_else(|| Value::Text(v.to_string().into())),
+    }
+}
+
 fn call(f: Func, args: &[Value], env: &mut impl Env) -> Result<Value, String> {
     let n = |i: usize| args[i].number();
     Ok(match f {
@@ -584,6 +659,15 @@ fn call(f: Func, args: &[Value], env: &mut impl Env) -> Result<Value, String> {
         Func::Contains => Value::Bool(args[0].to_text().contains(&*args[1].to_text())),
         Func::Number => Value::Num(n(0)?),
         Func::Text => Value::Text(args[0].to_text().into()),
+        Func::Json => json_value(&json_part(args)?),
+        Func::JsonCount => match json_part(args)? {
+            Json::Array(list) => Value::Num(list.len() as f64),
+            Json::Object(map) => Value::Num(map.len() as f64),
+            _ => Value::Num(0.0),
+        },
+        Func::IsJson => Value::Bool(serde_json::from_str::<serde::de::IgnoredAny>(&args[0].to_text()).is_ok()),
+        Func::Quote => Value::Text(serde_json::to_string(&args[0].to_text()).map_err(|e| e.to_string())?.into()),
+        Func::Encode => Value::Text(crate::util::url_encode(&args[0].to_text()).into()),
     })
 }
 
@@ -626,6 +710,27 @@ mod tests {
         assert!(eval(&"-".repeat(900)).unwrap_err().contains("nested too deeply"));
         assert_eq!(eval(&vec!["1"; 500].join("+")), Ok(Value::Num(500.0)));
         assert!(eval(&"1".repeat(400)).is_err(), "infinite literal");
+    }
+
+    #[test]
+    fn json_functions() {
+        let doc = Value::from(r#"{"items":[{"name":"a b","n":2.5,"ok":true,"none":null}],"x.y":{"z":[1,2,3]}}"#).literal();
+        let get = |path: &str| eval(&format!("json({doc}, {})", Value::from(path).literal())).unwrap();
+        assert_eq!(get("items[0].name"), "a b".into());
+        assert_eq!(get("items.0.n"), Value::Num(2.5));
+        assert_eq!(get("items[0].ok"), Value::Bool(true));
+        assert_eq!(get("items[0].none"), "".into());
+        assert_eq!(get("items[7].name.deeper"), "".into());
+        assert_eq!(get("[\"x.y\"].z"), "[1,2,3]".into());
+        assert_eq!(eval(&format!("json_count({doc}, 'items')")), Ok(Value::Num(1.0)));
+        assert_eq!(eval("json('[10,20]', 1)"), Ok(Value::Num(20.0)));
+        assert_eq!(eval("json('', 'a') + json_count(' ')"), Ok("0".into()));
+        assert!(eval("json('<html>', 'a')").unwrap_err().contains("not valid JSON"));
+        assert!(eval("json('{}', '[a')").unwrap_err().contains("not a valid path"));
+        assert_eq!(eval("is_json('[1') or not is_json('[1]')"), Ok(Value::Bool(false)));
+        assert_eq!(eval(r#"json(quote("say 'hi'"))"#), Ok("say 'hi'".into()));
+        assert_eq!(eval("encode('a b&c=ü')"), Ok("a%20b%26c%3D%C3%BC".into()));
+        assert_eq!(variable_name_error("json"), None);
     }
 
     #[test]

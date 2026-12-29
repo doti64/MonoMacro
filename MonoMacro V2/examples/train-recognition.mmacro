@@ -1,0 +1,379 @@
+{
+  "format": "monomacro",
+  "version": 2,
+  "app": "MonoMacro 2.0.0",
+  "exportedAt": "2026-12-29T12:00:00.000Z",
+  "macro": {
+    "id": "m_train_recognition",
+    "name": "Train recognition",
+    "description": "Learns to recognize objects from folders of images and saves the model. Put cut out images of the objects into the folders coin and gem, and screenshots without them into background. Then allow full access to the folder under Settings > File access.",
+    "icon": "target",
+    "iconColor": "#e58fd0",
+    "tags": [
+      "recognition"
+    ],
+    "folderId": null,
+    "favorite": false,
+    "createdAt": "2026-12-29T12:00:00.000Z",
+    "updatedAt": "2026-12-29T12:00:00.000Z",
+    "settings": {
+      "repeat": 1,
+      "repeatDelayMs": 0
+    },
+    "actions": [
+      {
+        "id": "s1",
+        "type": "vision.create",
+        "params": {
+          "model": "objects",
+          "sizes": "same"
+        },
+        "enabled": true,
+        "order": 0,
+        "pos": {
+          "x": 80,
+          "y": 80
+        },
+        "groupId": null
+      },
+      {
+        "id": "s2",
+        "type": "custom.run",
+        "params": {
+          "target": "op_learn",
+          "args": {
+            "v_model": "\"objects\"",
+            "v_folder": "folder + \"\\\\coin\"",
+            "v_shows": "\"object\"",
+            "v_label": "\"coin\""
+          },
+          "results": {}
+        },
+        "enabled": true,
+        "order": 1,
+        "pos": {
+          "x": 80,
+          "y": 220
+        },
+        "groupId": null
+      },
+      {
+        "id": "s3",
+        "type": "custom.run",
+        "params": {
+          "target": "op_learn",
+          "args": {
+            "v_model": "\"objects\"",
+            "v_folder": "folder + \"\\\\gem\"",
+            "v_shows": "\"object\"",
+            "v_label": "\"gem\""
+          },
+          "results": {}
+        },
+        "enabled": true,
+        "order": 2,
+        "pos": {
+          "x": 80,
+          "y": 360
+        },
+        "groupId": null
+      },
+      {
+        "id": "s4",
+        "type": "custom.run",
+        "params": {
+          "target": "op_learn",
+          "args": {
+            "v_model": "\"objects\"",
+            "v_folder": "folder + \"\\\\background\"",
+            "v_shows": "\"background\"",
+            "v_label": "\"\""
+          },
+          "results": {}
+        },
+        "enabled": true,
+        "order": 3,
+        "pos": {
+          "x": 80,
+          "y": 500
+        },
+        "groupId": null
+      },
+      {
+        "id": "s5",
+        "type": "vision.train",
+        "params": {
+          "model": "objects",
+          "result": "report"
+        },
+        "enabled": true,
+        "order": 4,
+        "pos": {
+          "x": 80,
+          "y": 640
+        },
+        "groupId": null
+      },
+      {
+        "id": "s6",
+        "type": "vision.save",
+        "params": {
+          "model": "objects",
+          "withImages": true,
+          "overwrite": true
+        },
+        "enabled": true,
+        "order": 5,
+        "pos": {
+          "x": 80,
+          "y": 780
+        },
+        "groupId": null,
+        "bindings": {
+          "path": "folder + \"\\\\objects.mmvision\""
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "s1:out",
+        "from": "s1",
+        "fromPort": "out",
+        "to": "s2"
+      },
+      {
+        "id": "s2:out",
+        "from": "s2",
+        "fromPort": "out",
+        "to": "s3"
+      },
+      {
+        "id": "s3:out",
+        "from": "s3",
+        "fromPort": "out",
+        "to": "s4"
+      },
+      {
+        "id": "s4:out",
+        "from": "s4",
+        "fromPort": "out",
+        "to": "s5"
+      },
+      {
+        "id": "s5:out",
+        "from": "s5",
+        "fromPort": "out",
+        "to": "s6"
+      }
+    ],
+    "groups": [],
+    "variables": [
+      {
+        "id": "v_folder",
+        "name": "folder",
+        "type": "text",
+        "value": "C:\\MonoMacro\\Training",
+        "description": ""
+      },
+      {
+        "id": "v_report",
+        "name": "report",
+        "type": "text",
+        "value": "",
+        "description": ""
+      }
+    ],
+    "operations": [
+      {
+        "id": "op_learn",
+        "name": "Learn folder",
+        "description": "Adds all PNG images of a folder to a recognition model.",
+        "inputs": [
+          {
+            "id": "v_model",
+            "name": "model",
+            "type": "text",
+            "value": "main",
+            "description": ""
+          },
+          {
+            "id": "v_folder",
+            "name": "folder",
+            "type": "text",
+            "value": "",
+            "description": ""
+          },
+          {
+            "id": "v_shows",
+            "name": "shows",
+            "type": "text",
+            "value": "object",
+            "description": "\"object\" or \"background\""
+          },
+          {
+            "id": "v_label",
+            "name": "label",
+            "type": "text",
+            "value": "",
+            "description": "Empty for background"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "v_n",
+            "name": "n",
+            "type": "number",
+            "value": 0,
+            "description": ""
+          }
+        ],
+        "variables": [
+          {
+            "id": "v_files",
+            "name": "files",
+            "type": "text",
+            "value": "",
+            "description": ""
+          },
+          {
+            "id": "v_i",
+            "name": "i",
+            "type": "number",
+            "value": 0,
+            "description": ""
+          },
+          {
+            "id": "v_picture",
+            "name": "picture",
+            "type": "image",
+            "value": "",
+            "description": ""
+          }
+        ],
+        "actions": [
+          {
+            "id": "op_learn_1",
+            "type": "file.list",
+            "params": {
+              "pattern": "*.png",
+              "what": "file",
+              "result": "files",
+              "count": "n"
+            },
+            "enabled": true,
+            "order": 0,
+            "pos": {
+              "x": 80,
+              "y": 80
+            },
+            "groupId": null,
+            "bindings": {
+              "path": "folder"
+            }
+          },
+          {
+            "id": "op_learn_2",
+            "type": "flow.loop",
+            "params": {
+              "mode": "while",
+              "condition": {
+                "type": "expr",
+                "expression": "i < n"
+              }
+            },
+            "enabled": true,
+            "order": 1,
+            "pos": {
+              "x": 80,
+              "y": 220
+            },
+            "groupId": null
+          },
+          {
+            "id": "op_learn_3",
+            "type": "image.load",
+            "params": {
+              "result": "picture"
+            },
+            "enabled": true,
+            "order": 2,
+            "pos": {
+              "x": 420,
+              "y": 360
+            },
+            "groupId": null,
+            "bindings": {
+              "path": "json(files, \"[\" + i + \"]\")"
+            }
+          },
+          {
+            "id": "op_learn_4",
+            "type": "vision.add",
+            "params": {
+              "image": [
+                "picture"
+              ],
+              "area": "full"
+            },
+            "enabled": true,
+            "order": 3,
+            "pos": {
+              "x": 420,
+              "y": 500
+            },
+            "groupId": null,
+            "bindings": {
+              "model": "model",
+              "what": "shows",
+              "label": "label"
+            }
+          },
+          {
+            "id": "op_learn_5",
+            "type": "var.set",
+            "params": {
+              "name": "i",
+              "value": "i + 1"
+            },
+            "enabled": true,
+            "order": 4,
+            "pos": {
+              "x": 420,
+              "y": 640
+            },
+            "groupId": null
+          }
+        ],
+        "connections": [
+          {
+            "id": "op_learn_1:out",
+            "from": "op_learn_1",
+            "fromPort": "out",
+            "to": "op_learn_2"
+          },
+          {
+            "id": "op_learn_2:body",
+            "from": "op_learn_2",
+            "fromPort": "body",
+            "to": "op_learn_3"
+          },
+          {
+            "id": "op_learn_3:out",
+            "from": "op_learn_3",
+            "fromPort": "out",
+            "to": "op_learn_4"
+          },
+          {
+            "id": "op_learn_4:out",
+            "from": "op_learn_4",
+            "fromPort": "out",
+            "to": "op_learn_5"
+          }
+        ],
+        "groups": []
+      }
+    ],
+    "scripts": [],
+    "assets": []
+  }
+}

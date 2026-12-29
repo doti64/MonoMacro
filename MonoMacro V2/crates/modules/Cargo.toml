@@ -1,0 +1,26 @@
+[package]
+name = "monomacro-modules"
+description = "Filesystem, networking, image, Discord and recognition steps for MonoMacro, limited to what the user allowed."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+bytes = "1.12.2"
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
+encoding_rs = "0.8.44"
+futures-util = { version = "0.3.34", default-features = false, features = ["std", "sink"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp"] }
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+monomacro-core = { path = "../core" }
+monomacro-vision = { path = "../vision" }
+notify = "9.0.1"
+parking_lot = "0.12"
+reqwest = { version = "0.13.5", default-features = false, features = ["native-tls", "http2", "system-proxy", "stream", "multipart"] }
+serde_json = "1.0.157"
+tokio = { version = "1.55.1", features = ["rt-multi-thread", "sync", "time", "macros", "fs", "io-util", "net"] }
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect", "native-tls"] }
+url = "2.5.9"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_UI_Shell"] }

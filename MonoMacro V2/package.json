@@ -13,7 +13,7 @@
     "ui:dev": "vite",
     "ui:build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run && cargo test -p monomacro-core",
+    "test": "vitest run && cargo test -p monomacro-core -p monomacro-modules -p monomacro-vision",
     "test:ui": "vitest run",
     "test:input": "cargo test -p monomacro-win -- --ignored --test-threads=1"
   },

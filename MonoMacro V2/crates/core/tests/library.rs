@@ -177,3 +177,17 @@ fn unusable_files_are_explained() {
     assert_eq!(io::safe_file_name("a<b>: c / d. .", "macro"), "ab c d");
     assert_eq!(io::safe_file_name("???", "macro"), "macro");
 }
+
+#[test]
+fn example_files_are_complete() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut count = 0;
+    for file in std::fs::read_dir(folder).unwrap() {
+        let path = file.unwrap().path();
+        let parsed = monomacro_core::io::parse_file(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(parsed.warnings, [""; 0], "{}", path.display());
+        assert_eq!(monomacro_core::validate::errors(&parsed.mac), [], "{}", path.display());
+        count += 1;
+    }
+    assert!(count >= 2);
+}

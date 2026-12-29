@@ -51,8 +51,13 @@ export function formatClockTime(ts: number): string {
 /** Truncates a single-line string for compact summaries. */
 export function truncate(text: string, max: number): string {
   const oneLine = text.replace(/\s+/g, ' ').trim();
-  if (oneLine.length <= max) return oneLine;
-  return `${oneLine.slice(0, Math.max(0, max - 1))}…`;
+  const chars = [...oneLine];
+  return chars.length <= max ? oneLine : `${chars.slice(0, Math.max(0, max - 1)).join('')}…`;
+}
+
+/** Hides the secret part of Discord webhook addresses. */
+export function maskWebhooks(text: string): string {
+  return text.replace(/(\/webhooks\/\d*)\/[\w%-]+/g, '$1/•••');
 }
 
 /** Decodes base64 encoded UTF-8 text. */

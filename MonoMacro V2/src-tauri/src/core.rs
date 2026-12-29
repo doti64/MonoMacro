@@ -11,8 +11,9 @@ use monomacro_core::model::{Macro, RunStatus};
 use monomacro_core::program::Program;
 use monomacro_core::recorder::{RecordedStep, Recorder};
 use monomacro_core::store::Store;
-use monomacro_core::util::{new_id, text};
+use monomacro_core::util::{mask_webhooks, new_id, text};
 use monomacro_core::validate;
+use monomacro_modules::{Modules, Webhooks};
 use monomacro_win::hooks::{Event, Hooks};
 use monomacro_win::host::{Output, SimulatedCursor, WindowsHost};
 use monomacro_win::hotkeys::{Hotkey, Hotkeys};
@@ -32,6 +33,7 @@ const STOP_CLICK: Duration = Duration::from_millis(380);
 pub struct Core {
     pub store: Mutex<Store>,
     pub events: Events,
+    pub webhooks: Arc<Webhooks>,
     hotkeys: OnceLock<Hotkeys>,
     run: Mutex<Option<ActiveRun>>,
     run_ended: Condvar,
@@ -137,6 +139,7 @@ impl Output for RunOutput {
     }
 
     fn log(&mut self, level: LogLevel, node: Option<&Arc<str>>, message: String, elapsed: Duration) {
+        let message = mask_webhooks(&message);
         if let Some(skipped) = self.limit.report() {
             self.send(LogLevel::Warn, None, &skipped, elapsed);
         }
@@ -150,6 +153,7 @@ impl Output for RunOutput {
 impl Core {
     pub fn new(store: Store) -> Arc<Core> {
         let core = Arc::new(Core {
+            webhooks: Arc::new(Webhooks::open(store.dir())),
             store: Mutex::new(store),
             events: Events::default(),
             hotkeys: OnceLock::new(),
@@ -299,7 +303,14 @@ impl Core {
         let result = catch_unwind(AssertUnwindSafe(|| {
             let program = Program::compile(mac);
             let output = RunOutput { core: self.clone(), run_id: info.run_id.clone(), limit: LogLimit::new() };
-            let mut host = WindowsHost::new(control.clone(), debugger.clone(), output, cursor);
+            let modules = {
+                let store = self.store.lock();
+                let (access, dir) = (store.access(), store.dir().to_owned());
+                drop(store);
+                let webhooks = self.webhooks.clone();
+                Modules::new(&control, access, &dir, Box::new(move |id| webhooks.address(id)), cursor.is_some())
+            };
+            let mut host = WindowsHost::new(control.clone(), debugger.clone(), output, modules, cursor);
             Engine::new(&program, &mut host, &control, Some(&debugger)).run()
         }));
         result.unwrap_or_else(|panic| {

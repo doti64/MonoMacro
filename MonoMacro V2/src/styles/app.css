@@ -757,6 +757,20 @@
   flex-shrink: 0;
 }
 
+.access-row {
+  gap: 8px;
+}
+
+.image-list {
+  display: grid;
+  gap: 6px;
+}
+
+.access-row .select {
+  width: 220px;
+  flex-shrink: 0;
+}
+
 .accent-picker {
   display: flex;
   align-items: center;

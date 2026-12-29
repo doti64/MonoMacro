@@ -45,6 +45,12 @@ export type ParamField = { key: string; label: string; help?: string; showIf?: (
   | { type: 'condition' }
   /** Name of a variable in scope. */
   | { type: 'variable' }
+  /** Variable that receives a result; may be empty. New ones get `valueType`. */
+  | { type: 'output'; valueType: ValueType }
+  /** Names of image variables, at most `max`. */
+  | { type: 'images'; max: number }
+  /** Id of a Discord webhook in the settings. */
+  | { type: 'webhook' }
   /** Expression source, see expressions.ts. */
   | { type: 'expression'; placeholder?: string }
   /** Id of a macro asset. */
@@ -152,7 +158,7 @@ export interface MacroStats {
 /* ---- Scripts, custom operations, variables and assets ---- */
 
 export type Value = number | string | boolean;
-export type ValueType = 'number' | 'text' | 'boolean';
+export type ValueType = 'number' | 'text' | 'boolean' | 'image';
 
 export interface VariableDef {
   id: string;

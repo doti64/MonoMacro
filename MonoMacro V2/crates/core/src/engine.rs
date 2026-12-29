@@ -10,8 +10,10 @@ use crate::debugger::{Debugger, LoopFrame, PauseInfo, VariableSnapshot};
 use crate::expr::{Env, Slot, Value};
 use crate::keys::Key;
 use crate::model::{Asset, RunStatus};
+use crate::modules::{Call, Reply};
+use crate::picture::Picture;
 use crate::program::{ActionCode, CallCode, Computed, LoopCode, LoopMode, LoopSpec, Prepared, Program, Run, SlotDef, Source, Step, Test, Work};
-use crate::util::{js_number, js_round, thousands, truncate, Params};
+use crate::util::{mask_webhooks, js_number, js_round, thousands, truncate, Params};
 use serde::Serialize;
 use std::fmt;
 use std::sync::Arc;
@@ -51,6 +53,12 @@ pub trait Host {
     fn open(&mut self, target: &str) -> Result<(), Fault>;
     fn copy_text(&mut self, text: &str) -> Result<(), Fault>;
     fn copy_image(&mut self, asset: &Asset) -> Result<(), Fault>;
+
+    /// Carries out a step of the built-in modules with the images it uses.
+    fn module(&mut self, step: &Arc<str>, call: &Call, images: &[Arc<Picture>]) -> Result<Reply, Fault> {
+        let _ = (step, call, images);
+        Err("This step is not available here.".into())
+    }
 
     /// A step starts (`true`) or ends.
     fn node(&mut self, id: &Arc<str>, enter: bool);
@@ -96,6 +104,7 @@ struct Frame {
 }
 
 const MAX_DEPTH: usize = 256;
+const MAX_LOG_LINE: usize = 4000;
 /// Stack for the thread that calls [`Engine::run`]; enough for `MAX_DEPTH` nested blocks.
 pub const STACK_SIZE: usize = 32 * 1024 * 1024;
 
@@ -136,6 +145,10 @@ fn millis(ms: f64) -> Duration {
     Duration::from_nanos((ms.max(0.0) * 1e6).round() as u64)
 }
 
+fn shorten(text: String, max: usize) -> String {
+    if text.len() > max { truncate(&text, max) } else { text }
+}
+
 fn initial(defs: &[SlotDef]) -> Vec<Value> {
     defs.iter().map(|d| d.initial.clone()).collect()
 }
@@ -151,7 +164,7 @@ impl<'a, H: Host> Engine<'a, H> {
             Ok(()) => (RunStatus::Success, None, None),
             Err(_) if self.control.stopped() => (RunStatus::Stopped, None, None),
             Err(Halt::Stopped) => (RunStatus::Stopped, None, None),
-            Err(Halt::Failed { node, message }) => (RunStatus::Error, Some(message), node),
+            Err(Halt::Failed { node, message }) => (RunStatus::Error, Some(mask_webhooks(&message).into_owned()), node),
         };
         let duration_ms = js_round(self.host.now().saturating_sub(started).as_secs_f64() * 1000.0);
         RunResult { status, error, failed_node_id, duration_ms, steps: self.steps, repeats: self.repeats }
@@ -221,7 +234,8 @@ impl<'a, H: Host> Engine<'a, H> {
 
     fn log(&mut self, level: LogLevel, step: &Step, message: impl FnOnce() -> String) {
         if self.host.wants_log() {
-            self.host.log(level, &step.id, message());
+            // The log keeps thousands of lines, so none of them may be huge.
+            self.host.log(level, &step.id, shorten(mask_webhooks(&message()).into_owned(), MAX_LOG_LINE));
         }
     }
 
@@ -231,6 +245,14 @@ impl<'a, H: Host> Engine<'a, H> {
         let expr = source.as_ref().map_err(String::clone)?;
         let locals = self.frames.last().map_or(&[][..], |f| &f.locals);
         expr.eval(&mut Scope { host: self.host, locals, shared: &self.shared })
+    }
+
+    fn variable(&self, slot: Slot) -> Option<&Value> {
+        match slot {
+            Slot::Local(i) => self.frames.last()?.locals.get(i),
+            Slot::Shared(i) => self.shared.get(i),
+            Slot::Unknown => None,
+        }
     }
 
     fn assign(&mut self, name: &str, slot: Slot, value: Value) -> Result<Value, String> {
@@ -250,6 +272,8 @@ impl<'a, H: Host> Engine<'a, H> {
         let own = &self.program.scripts[frame.script].locals;
         let list = |defs: &'a [SlotDef], values: &[Value], shared: bool| -> Vec<VariableSnapshot> {
             let short = |v: &Value| match v {
+                Value::Image(i) => Value::Text(i.as_ref().map_or("no image".into(), |i| format!("image {}", i.size()).into())),
+                Value::Text(t) if t.contains("/webhooks/") => Value::Text(truncate(&mask_webhooks(t), 200).into()),
                 Value::Text(t) if t.len() > 200 => Value::Text(t.chars().take(200).collect::<String>().into()),
                 v => v.clone(),
             };
@@ -463,6 +487,23 @@ impl<'a, H: Host> Engine<'a, H> {
     /* ---- Actions ---- */
 
     fn run_action(&mut self, step: &Step, code: &ActionCode) -> Result<(), Halt> {
+        let result = self.try_action(step, code);
+        let Some(recover) = &step.on_error else { return result };
+        let problem = match result {
+            Ok(()) => String::new(),
+            Err(Halt::Failed { message, .. }) if !self.control.stopped() => {
+                self.log(LogLevel::Warn, step, || format!("{message} The macro goes on."));
+                message
+            }
+            Err(halt) => return Err(halt),
+        };
+        if let Some((name, slot)) = &recover.store {
+            self.store(name, *slot, Value::Text(problem.into())).map_err(|e| self.halt(step, step.def.title, e.into()))?;
+        }
+        Ok(())
+    }
+
+    fn try_action(&mut self, step: &Step, code: &ActionCode) -> Result<(), Halt> {
         let fresh;
         let prepared = match code {
             ActionCode::Fixed(prepared) => prepared,
@@ -481,6 +522,7 @@ impl<'a, H: Host> Engine<'a, H> {
         let result = match run {
             Err(message) => Err(message.clone().into()),
             Ok(Run::Op(op)) => self.perform(step, op),
+            Ok(Run::Module { call, images, outputs }) => self.module(step, call, images, outputs),
             Ok(Run::Set { name, slot, value }) => self.set(step, name, *slot, value).map_err(Fault::from),
         };
         result.map_err(|fault| self.halt(step, step.def.title, fault))
@@ -498,9 +540,33 @@ impl<'a, H: Host> Engine<'a, H> {
         Ok(())
     }
 
+    /// Stores a result of a module. Problems name the variable, but do not repeat a long value.
+    fn store(&mut self, name: &str, slot: Slot, value: Value) -> Result<(), String> {
+        self.assign(name, slot, value).map(drop).map_err(|e| format!("The variable \"{name}\" cannot hold the result: {}", shorten(e, 200)))
+    }
+
+    fn module(&mut self, step: &Step, call: &Call, images: &[(Arc<str>, Slot)], outputs: &[(&'static str, Arc<str>, Slot)]) -> Result<(), Fault> {
+        let images = images.iter().map(|(name, slot)| match self.variable(*slot) {
+            Some(Value::Image(Some(image))) => Ok(image.clone()),
+            Some(Value::Image(None)) => Err(format!("The variable \"{name}\" contains no image yet.")),
+            _ => Err(format!("The variable \"{name}\" is not an image variable.")),
+        });
+        let images = images.collect::<Result<Vec<_>, _>>()?;
+        let reply = self.host.module(&step.id, call, &images)?;
+        if !reply.message.is_empty() {
+            self.log(LogLevel::Info, step, || reply.message);
+        }
+        for (key, value) in reply.values {
+            if let Some((_, name, slot)) = outputs.iter().find(|(k, ..)| *k == key) {
+                self.store(name, *slot, value)?;
+            }
+        }
+        reply.failure.map_or(Ok(()), |message| Err(message.into()))
+    }
+
     fn perform(&mut self, step: &Step, op: &Op) -> Result<(), Fault> {
         match op {
-            Op::Nothing | Op::SetVariable { .. } => {}
+            Op::Nothing | Op::SetVariable { .. } | Op::Module(_) => {}
             Op::Log(level, message) => self.log(*level, step, || message.clone()),
             Op::Move { x, y, duration, smooth } => self.travel(*x, *y, *duration, *smooth)?,
             Op::MoveBy { dx, dy, duration, smooth } => {

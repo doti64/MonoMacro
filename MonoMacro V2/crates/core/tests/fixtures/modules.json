@@ -1,0 +1,5573 @@
+{
+ "actions": [
+  {
+   "type": "file.read",
+   "title": "Read file",
+   "defaults": {
+    "path": "",
+    "result": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "path",
+     "label": "Path",
+     "type": "text"
+    },
+    {
+     "key": "result",
+     "label": "Store text in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Read (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Read (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Read C:\\Data\\file.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Read …g name\\long name\\long name\\long name\\ä€.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Read a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Read a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Read a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Read a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Read a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Read a",
+     "problem": null
+    }
+   ]
+  },
+  {
+   "type": "file.write",
+   "title": "Write file",
+   "defaults": {
+    "path": "",
+    "text": "",
+    "mode": "create",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "path",
+     "label": "Path",
+     "type": "text"
+    },
+    {
+     "key": "text",
+     "label": "Text",
+     "type": "text"
+    },
+    {
+     "key": "mode",
+     "label": "If the file exists",
+     "type": "select",
+     "options": [
+      "create",
+      "append",
+      "overwrite"
+     ]
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Write (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Write (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Write C:\\Data\\file.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Append to …g name\\long name\\long name\\long name\\ä€.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Write a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Write a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Write a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Write a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Write a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Write a",
+     "problem": null
+    }
+   ]
+  },
+  {
+   "type": "file.copy",
+   "title": "Copy file or folder",
+   "defaults": {
+    "path": "",
+    "to": "",
+    "overwrite": false,
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "path",
+     "label": "From",
+     "type": "text"
+    },
+    {
+     "key": "to",
+     "label": "To",
+     "type": "text"
+    },
+    {
+     "key": "overwrite",
+     "label": "Replace existing file",
+     "type": "checkbox"
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Copy (nothing) → (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Copy (nothing) → (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Copy C:\\Data\\file.txt → D:\\x",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Copy …g name\\long name\\long name\\long name\\ä€.txt → C:/b",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Copy a → b",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Copy a → b",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Copy a → (nothing)",
+     "problem": "Enter the new path."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Copy a → (nothing)",
+     "problem": "Enter the new path."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Copy a → (nothing)",
+     "problem": "Enter the new path."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Copy a → (nothing)",
+     "problem": "Enter the new path."
+    }
+   ]
+  },
+  {
+   "type": "file.move",
+   "title": "Move or rename",
+   "defaults": {
+    "path": "",
+    "to": "",
+    "overwrite": false,
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "path",
+     "label": "From",
+     "type": "text"
+    },
+    {
+     "key": "to",
+     "label": "To",
+     "type": "text"
+    },
+    {
+     "key": "overwrite",
+     "label": "Replace existing file",
+     "type": "checkbox"
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Move (nothing) → (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Move (nothing) → (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Move C:\\Data\\file.txt → D:\\x",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Move …g name\\long name\\long name\\long name\\ä€.txt → C:/b",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Move a → b",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Move a → b",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Move a → (nothing)",
+     "problem": "Enter the new path."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Move a → (nothing)",
+     "problem": "Enter the new path."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Move a → (nothing)",
+     "problem": "Enter the new path."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Move a → (nothing)",
+     "problem": "Enter the new path."
+    }
+   ]
+  },
+  {
+   "type": "file.delete",
+   "title": "Delete file or folder",
+   "defaults": {
+    "path": "",
+    "contents": false,
+    "permanent": false,
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "path",
+     "label": "Path",
+     "type": "text"
+    },
+    {
+     "key": "contents",
+     "label": "Delete folders with their contents",
+     "type": "checkbox"
+    },
+    {
+     "key": "permanent",
+     "label": "Skip the recycle bin",
+     "type": "checkbox"
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Delete (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Delete (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Delete C:\\Data\\file.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Delete …g name\\long name\\long name\\long name\\ä€.txt permanently",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Delete a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Delete a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Delete a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Delete a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Delete a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Delete a",
+     "problem": null
+    }
+   ]
+  },
+  {
+   "type": "file.mkdir",
+   "title": "Create folder",
+   "defaults": {
+    "path": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "path",
+     "label": "Path",
+     "type": "text"
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Create folder (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Create folder (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Create folder C:\\Data\\file.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Create folder …g name\\long name\\long name\\long name\\ä€.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Create folder a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Create folder a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Create folder a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Create folder a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Create folder a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Create folder a",
+     "problem": null
+    }
+   ]
+  },
+  {
+   "type": "file.exists",
+   "title": "Check if file exists",
+   "defaults": {
+    "path": "",
+    "what": "any",
+    "result": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "path",
+     "label": "Path",
+     "type": "text"
+    },
+    {
+     "key": "what",
+     "label": "Look for",
+     "type": "select",
+     "options": [
+      "any",
+      "file",
+      "folder"
+     ]
+    },
+    {
+     "key": "result",
+     "label": "Store result in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Check (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Check (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Check C:\\Data\\file.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Check …g name\\long name\\long name\\long name\\ä€.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Check a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Check a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Check a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Check a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Check a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Check a",
+     "problem": null
+    }
+   ]
+  },
+  {
+   "type": "file.list",
+   "title": "List folder",
+   "defaults": {
+    "path": "",
+    "pattern": "*",
+    "what": "any",
+    "recursive": false,
+    "result": "",
+    "count": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "path",
+     "label": "Folder",
+     "type": "text"
+    },
+    {
+     "key": "pattern",
+     "label": "Name filter",
+     "type": "text"
+    },
+    {
+     "key": "what",
+     "label": "List",
+     "type": "select",
+     "options": [
+      "any",
+      "file",
+      "folder"
+     ]
+    },
+    {
+     "key": "recursive",
+     "label": "Include subfolders",
+     "type": "checkbox"
+    },
+    {
+     "key": "result",
+     "label": "Store list in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "count",
+     "label": "Store number in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "List (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "List (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "List C:\\Data\\file.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "List …g name\\long name\\long name\\long name\\ä€.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "List a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "List a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "List a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "List a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "List a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "List a",
+     "problem": null
+    }
+   ]
+  },
+  {
+   "type": "file.info",
+   "title": "Get file details",
+   "defaults": {
+    "path": "",
+    "result": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "path",
+     "label": "Path",
+     "type": "text"
+    },
+    {
+     "key": "result",
+     "label": "Store details in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Details of (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Details of (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Details of C:\\Data\\file.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Details of …g name\\long name\\long name\\long name\\ä€.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Details of a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Details of a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Details of a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Details of a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Details of a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Details of a",
+     "problem": null
+    }
+   ]
+  },
+  {
+   "type": "file.watch",
+   "title": "Wait for folder change",
+   "defaults": {
+    "path": "",
+    "pattern": "*",
+    "change": "any",
+    "recursive": false,
+    "timeoutMs": 0,
+    "result": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "path",
+     "label": "Folder",
+     "type": "text"
+    },
+    {
+     "key": "pattern",
+     "label": "Name filter",
+     "type": "text"
+    },
+    {
+     "key": "change",
+     "label": "Change",
+     "type": "select",
+     "options": [
+      "any",
+      "created",
+      "modified",
+      "deleted",
+      "renamed"
+     ]
+    },
+    {
+     "key": "recursive",
+     "label": "Include subfolders",
+     "type": "checkbox"
+    },
+    {
+     "key": "timeoutMs",
+     "label": "Wait at most",
+     "type": "number",
+     "min": 0,
+     "max": 86400000
+    },
+    {
+     "key": "result",
+     "label": "Store path in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Watch (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Watch (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Watch C:\\Data\\file.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Watch …g name\\long name\\long name\\long name\\ä€.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Watch a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Watch a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Watch a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Watch a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Watch a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Watch a",
+     "problem": null
+    }
+   ]
+  },
+  {
+   "type": "http.request",
+   "title": "HTTP request",
+   "defaults": {
+    "method": "GET",
+    "url": "",
+    "query": "",
+    "headers": "",
+    "bodyType": "none",
+    "body": "",
+    "timeoutMs": 30000,
+    "retries": 0,
+    "failOnStatus": true,
+    "result": "",
+    "status": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "method",
+     "label": "Method",
+     "type": "select",
+     "options": [
+      "GET",
+      "POST",
+      "PUT",
+      "PATCH",
+      "DELETE"
+     ]
+    },
+    {
+     "key": "url",
+     "label": "Address",
+     "type": "text"
+    },
+    {
+     "key": "query",
+     "label": "Query parameters",
+     "type": "text"
+    },
+    {
+     "key": "headers",
+     "label": "Headers",
+     "type": "text"
+    },
+    {
+     "key": "bodyType",
+     "label": "Body",
+     "type": "select",
+     "options": [
+      "none",
+      "json",
+      "form",
+      "text"
+     ]
+    },
+    {
+     "key": "body",
+     "label": "Body content",
+     "type": "text"
+    },
+    {
+     "key": "timeoutMs",
+     "label": "Timeout",
+     "type": "number",
+     "min": 100,
+     "max": 3600000
+    },
+    {
+     "key": "retries",
+     "label": "Retries",
+     "type": "number",
+     "min": 0,
+     "max": 10
+    },
+    {
+     "key": "failOnStatus",
+     "label": "Fail on error status",
+     "type": "checkbox"
+    },
+    {
+     "key": "result",
+     "label": "Store answer in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "status",
+     "label": "Store status code in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "GET (no address)",
+     "problem": "Enter an address."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "GET (no address)",
+     "problem": "Enter an address."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "PUT https://example.com:8080/a/b",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "GET ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…",
+     "problem": "The address must start with https:// or http://."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "GET HTTP://example.com",
+     "problem": "Query parameters: write one \"name=value\" per line."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "GET wss://example.com",
+     "problem": "The address must start with https:// or http://."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "GET https://example.com:8080/a/b",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "GET https://example.com:8080/a/b",
+     "problem": "Query parameters: write one \"name=value\" per line."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "GET https://example.com:8080/a/b",
+     "problem": "Body content: write one \"name=value\" per line."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "GET ftp://example.com",
+     "problem": "The address must start with https:// or http://."
+    },
+    {
+     "params": {
+      "url": "https://discord.com/api/webhooks/123/Secret_-1/slack?x=1"
+     },
+     "summary": "GET https://discord.com/api/webhooks/123/•••/slack",
+     "problem": null
+    },
+    {
+     "params": {
+      "url": "https://discord.com/api/webhooks/Secret"
+     },
+     "summary": "GET https://discord.com/api/webhooks/Secret",
+     "problem": null
+    }
+   ]
+  },
+  {
+   "type": "http.download",
+   "title": "Download file",
+   "defaults": {
+    "url": "",
+    "query": "",
+    "headers": "",
+    "path": "",
+    "overwrite": false,
+    "maxMb": 1000,
+    "timeoutMs": 30000,
+    "retries": 0,
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "url",
+     "label": "Address",
+     "type": "text"
+    },
+    {
+     "key": "query",
+     "label": "Query parameters",
+     "type": "text"
+    },
+    {
+     "key": "headers",
+     "label": "Headers",
+     "type": "text"
+    },
+    {
+     "key": "path",
+     "label": "Save as",
+     "type": "text"
+    },
+    {
+     "key": "overwrite",
+     "label": "Replace existing file",
+     "type": "checkbox"
+    },
+    {
+     "key": "maxMb",
+     "label": "Largest size",
+     "type": "number",
+     "min": 1,
+     "max": 1000000
+    },
+    {
+     "key": "timeoutMs",
+     "label": "Timeout",
+     "type": "number",
+     "min": 100,
+     "max": 3600000
+    },
+    {
+     "key": "retries",
+     "label": "Retries",
+     "type": "number",
+     "min": 0,
+     "max": 10
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Download (no address) → (nothing)",
+     "problem": "Enter an address."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Download (no address) → (nothing)",
+     "problem": "Enter an address."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Download https://example.com:8080/a/b → C:\\Data\\file.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Download ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa… → …g name\\long name\\long name\\long name\\ä€.txt",
+     "problem": "The address must start with https:// or http://."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Download HTTP://example.com → a",
+     "problem": "Query parameters: write one \"name=value\" per line."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Download wss://example.com → a",
+     "problem": "The address must start with https:// or http://."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Download https://example.com:8080/a/b → a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Download https://example.com:8080/a/b → a",
+     "problem": "Query parameters: write one \"name=value\" per line."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Download https://example.com:8080/a/b → a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Download ftp://example.com → a",
+     "problem": "The address must start with https:// or http://."
+    }
+   ]
+  },
+  {
+   "type": "http.upload",
+   "title": "Upload file",
+   "defaults": {
+    "method": "POST",
+    "url": "",
+    "query": "",
+    "headers": "",
+    "path": "",
+    "format": "form",
+    "field": "file",
+    "timeoutMs": 30000,
+    "failOnStatus": true,
+    "result": "",
+    "status": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "method",
+     "label": "Method",
+     "type": "select",
+     "options": [
+      "POST",
+      "PUT"
+     ]
+    },
+    {
+     "key": "url",
+     "label": "Address",
+     "type": "text"
+    },
+    {
+     "key": "query",
+     "label": "Query parameters",
+     "type": "text"
+    },
+    {
+     "key": "headers",
+     "label": "Headers",
+     "type": "text"
+    },
+    {
+     "key": "path",
+     "label": "File",
+     "type": "text"
+    },
+    {
+     "key": "format",
+     "label": "Send as",
+     "type": "select",
+     "options": [
+      "form",
+      "raw"
+     ]
+    },
+    {
+     "key": "field",
+     "label": "Form field",
+     "type": "text"
+    },
+    {
+     "key": "timeoutMs",
+     "label": "Timeout",
+     "type": "number",
+     "min": 100,
+     "max": 3600000
+    },
+    {
+     "key": "failOnStatus",
+     "label": "Fail on error status",
+     "type": "checkbox"
+    },
+    {
+     "key": "result",
+     "label": "Store answer in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "status",
+     "label": "Store status code in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Upload (nothing) → (no address)",
+     "problem": "Enter an address."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Upload (nothing) → (no address)",
+     "problem": "Enter an address."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Upload C:\\Data\\file.txt → https://example.com:8080/a/b",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Upload …g name\\long name\\long name\\long name\\ä€.txt → ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…",
+     "problem": "The address must start with https:// or http://."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Upload a → HTTP://example.com",
+     "problem": "Query parameters: write one \"name=value\" per line."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Upload a → wss://example.com",
+     "problem": "The address must start with https:// or http://."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Upload a → https://example.com:8080/a/b",
+     "problem": "Enter the name of the form field."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Upload a → https://example.com:8080/a/b",
+     "problem": "Query parameters: write one \"name=value\" per line."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Upload a → https://example.com:8080/a/b",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Upload a → ftp://example.com",
+     "problem": "The address must start with https:// or http://."
+    }
+   ]
+  },
+  {
+   "type": "ws.open",
+   "title": "Open WebSocket",
+   "defaults": {
+    "url": "",
+    "headers": "",
+    "connection": "main",
+    "timeoutMs": 30000,
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "url",
+     "label": "Address",
+     "type": "text"
+    },
+    {
+     "key": "headers",
+     "label": "Headers",
+     "type": "text"
+    },
+    {
+     "key": "connection",
+     "label": "Connection name",
+     "type": "text"
+    },
+    {
+     "key": "timeoutMs",
+     "label": "Timeout",
+     "type": "number",
+     "min": 100,
+     "max": 3600000
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Connect \"main\" to (no address)",
+     "problem": "Enter an address."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Connect \"\" to (no address)",
+     "problem": "Enter an address."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Connect \"main\" to https://example.com:8080/a/b",
+     "problem": "The address must start with wss:// or ws://."
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Connect \"main\" to ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Connect \"main\" to HTTP://example.com",
+     "problem": "The address must start with wss:// or ws://."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Connect \"main\" to wss://example.com",
+     "problem": "Headers: write one \"name: value\" per line."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Connect \"main\" to https://example.com:8080/a/b",
+     "problem": "The address must start with wss:// or ws://."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Connect \"main\" to https://example.com:8080/a/b",
+     "problem": "The address must start with wss:// or ws://."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Connect \"main\" to https://example.com:8080/a/b",
+     "problem": "The address must start with wss:// or ws://."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Connect \"main\" to ftp://example.com",
+     "problem": "The address must start with wss:// or ws://."
+    }
+   ]
+  },
+  {
+   "type": "ws.send",
+   "title": "Send WebSocket message",
+   "defaults": {
+    "connection": "main",
+    "text": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "connection",
+     "label": "Connection name",
+     "type": "text"
+    },
+    {
+     "key": "text",
+     "label": "Message",
+     "type": "text"
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Send to \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Send to \"\"",
+     "problem": "Enter a connection name."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Send to \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Send to \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Send to \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Send to \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Send to \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Send to \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Send to \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Send to \"main\"",
+     "problem": null
+    }
+   ]
+  },
+  {
+   "type": "ws.receive",
+   "title": "Wait for WebSocket message",
+   "defaults": {
+    "connection": "main",
+    "timeoutMs": 0,
+    "result": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "connection",
+     "label": "Connection name",
+     "type": "text"
+    },
+    {
+     "key": "timeoutMs",
+     "label": "Wait at most",
+     "type": "number",
+     "min": 0,
+     "max": 86400000
+    },
+    {
+     "key": "result",
+     "label": "Store message in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Wait for message on \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Wait for message on \"\"",
+     "problem": "Enter a connection name."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Wait for message on \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Wait for message on \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Wait for message on \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Wait for message on \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Wait for message on \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Wait for message on \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Wait for message on \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Wait for message on \"main\"",
+     "problem": null
+    }
+   ]
+  },
+  {
+   "type": "ws.close",
+   "title": "Close WebSocket",
+   "defaults": {
+    "connection": "main",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "connection",
+     "label": "Connection name",
+     "type": "text"
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Close \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Close \"\"",
+     "problem": "Enter a connection name."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Close \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Close \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Close \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Close \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Close \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Close \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Close \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Close \"main\"",
+     "problem": null
+    }
+   ]
+  },
+  {
+   "type": "screen.capture",
+   "title": "Capture screen",
+   "defaults": {
+    "area": "full",
+    "monitor": 1,
+    "x": 0,
+    "y": 0,
+    "width": 800,
+    "height": 600,
+    "result": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "area",
+     "label": "Area",
+     "type": "select",
+     "options": [
+      "full",
+      "monitor",
+      "region"
+     ]
+    },
+    {
+     "key": "monitor",
+     "label": "Monitor",
+     "type": "number",
+     "min": 1,
+     "max": 64
+    },
+    {
+     "key": "x",
+     "label": "Left",
+     "type": "number",
+     "min": -100000,
+     "max": 100000
+    },
+    {
+     "key": "y",
+     "label": "Top",
+     "type": "number",
+     "min": -100000,
+     "max": 100000
+    },
+    {
+     "key": "width",
+     "label": "Width",
+     "type": "number",
+     "min": 0,
+     "max": 32768
+    },
+    {
+     "key": "height",
+     "label": "Height",
+     "type": "number",
+     "min": 0,
+     "max": 32768
+    },
+    {
+     "key": "result",
+     "label": "Store image in",
+     "type": "output",
+     "image": true
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Capture all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Capture all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Capture all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Capture all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Capture all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Capture all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Capture all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Capture all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Capture all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Capture all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "area": "monitor",
+      "monitor": 2
+     },
+     "summary": "Capture monitor 2",
+     "problem": null
+    },
+    {
+     "params": {
+      "area": "region",
+      "x": -10,
+      "y": 5.4
+     },
+     "summary": "Capture 800 × 600 at (-10, 5)",
+     "problem": null
+    },
+    {
+     "params": {
+      "area": "region",
+      "width": 0
+     },
+     "summary": "Capture 0 × 600 at (0, 0)",
+     "problem": "The region needs a width and a height."
+    }
+   ]
+  },
+  {
+   "type": "image.resize",
+   "title": "Resize image",
+   "defaults": {
+    "image": [],
+    "mode": "fit",
+    "width": 1280,
+    "height": 720,
+    "percent": 50,
+    "result": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "image",
+     "label": "Image",
+     "type": "images",
+     "max": 1
+    },
+    {
+     "key": "mode",
+     "label": "Size",
+     "type": "select",
+     "options": [
+      "fit",
+      "exact",
+      "percent"
+     ]
+    },
+    {
+     "key": "width",
+     "label": "Width",
+     "type": "number",
+     "min": 1,
+     "max": 32768
+    },
+    {
+     "key": "height",
+     "label": "Height",
+     "type": "number",
+     "min": 1,
+     "max": 32768
+    },
+    {
+     "key": "percent",
+     "label": "Percent",
+     "type": "number",
+     "min": 1,
+     "max": 1000
+    },
+    {
+     "key": "result",
+     "label": "Store image in",
+     "type": "output",
+     "image": true
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Fit (no image) into 1280 × 720",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Fit (no image) into 1280 × 720",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Fit (no image) into 1280 × 720",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Fit (no image) into 1280 × 720",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Fit (no image) into 1280 × 720",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Fit (no image) into 1280 × 720",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Fit (no image) into 1280 × 720",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Fit (no image) into 1280 × 720",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Fit (no image) into 1280 × 720",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Fit (no image) into 1280 × 720",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "image": [
+       "shot"
+      ]
+     },
+     "summary": "Fit shot into 1280 × 720",
+     "problem": null
+    },
+    {
+     "params": {
+      "image": [
+       "shot"
+      ],
+      "mode": "percent"
+     },
+     "summary": "Resize shot to 50%",
+     "problem": null
+    },
+    {
+     "params": {
+      "image": [
+       "shot"
+      ],
+      "mode": "exact"
+     },
+     "summary": "Resize shot to 1280 × 720",
+     "problem": null
+    },
+    {
+     "params": {
+      "image": [
+       "shot"
+      ],
+      "mode": "exact",
+      "width": 32768,
+      "height": 32768
+     },
+     "summary": "Resize shot to 32768 × 32768",
+     "problem": "This size is too large."
+    }
+   ]
+  },
+  {
+   "type": "image.save",
+   "title": "Save image",
+   "defaults": {
+    "image": [],
+    "path": "",
+    "format": "auto",
+    "quality": 85,
+    "overwrite": false,
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "image",
+     "label": "Image",
+     "type": "images",
+     "max": 1
+    },
+    {
+     "key": "path",
+     "label": "Save as",
+     "type": "text"
+    },
+    {
+     "key": "format",
+     "label": "Format",
+     "type": "select",
+     "options": [
+      "auto",
+      "png",
+      "jpeg",
+      "webp",
+      "bmp"
+     ]
+    },
+    {
+     "key": "quality",
+     "label": "Quality",
+     "type": "number",
+     "min": 1,
+     "max": 100
+    },
+    {
+     "key": "overwrite",
+     "label": "Replace existing file",
+     "type": "checkbox"
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Save (no image) → (nothing)",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Save (no image) → (nothing)",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Save (no image) → C:\\Data\\file.txt",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Save (no image) → …g name\\long name\\long name\\long name\\ä€.txt",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Save (no image) → a",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Save (no image) → a",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Save (no image) → a",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Save (no image) → a",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Save (no image) → a",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Save (no image) → a",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "image": [
+       "a"
+      ],
+      "path": "C:\\x\\y.JPG"
+     },
+     "summary": "Save a → C:\\x\\y.JPG",
+     "problem": null
+    },
+    {
+     "params": {
+      "image": [
+       "a"
+      ],
+      "path": "C:\\x.png\\y"
+     },
+     "summary": "Save a → C:\\x.png\\y",
+     "problem": "Choose a format, or end the name with .png, .jpg, .webp or .bmp."
+    },
+    {
+     "params": {
+      "image": [
+       "a"
+      ],
+      "path": "y",
+      "format": "webp"
+     },
+     "summary": "Save a → y",
+     "problem": null
+    },
+    {
+     "params": {
+      "image": [
+       "a"
+      ]
+     },
+     "summary": "Save a → (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "a.png"
+     },
+     "summary": "Save (no image) → a.png",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "image": [
+       "a"
+      ],
+      "path": "y.gif"
+     },
+     "summary": "Save a → y.gif",
+     "problem": "Choose a format, or end the name with .png, .jpg, .webp or .bmp."
+    }
+   ]
+  },
+  {
+   "type": "image.load",
+   "title": "Open image",
+   "defaults": {
+    "path": "",
+    "result": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "path",
+     "label": "Path",
+     "type": "text"
+    },
+    {
+     "key": "result",
+     "label": "Store image in",
+     "type": "output",
+     "image": true
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Open image (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Open image (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Open image C:\\Data\\file.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Open image …g name\\long name\\long name\\long name\\ä€.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Open image a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Open image a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Open image a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Open image a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Open image a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Open image a",
+     "problem": null
+    }
+   ]
+  },
+  {
+   "type": "discord.send",
+   "title": "Send Discord message",
+   "defaults": {
+    "webhook": "",
+    "content": "",
+    "images": [],
+    "imageFormat": "png",
+    "quality": 85,
+    "files": "",
+    "embed": "none",
+    "embedTitle": "",
+    "embedText": "",
+    "embedUrl": "",
+    "embedColor": "#5865f2",
+    "embedFields": "",
+    "embedInline": false,
+    "embedAuthor": "",
+    "embedFooter": "",
+    "embedImage": true,
+    "embedTime": false,
+    "embedJson": "",
+    "username": "",
+    "avatarUrl": "",
+    "mentions": false,
+    "threadId": "",
+    "timeoutMs": 30000,
+    "retries": 2,
+    "result": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "webhook",
+     "label": "Webhook",
+     "type": "webhook"
+    },
+    {
+     "key": "content",
+     "label": "Message",
+     "type": "text"
+    },
+    {
+     "key": "images",
+     "label": "Images",
+     "type": "images",
+     "max": 10
+    },
+    {
+     "key": "imageFormat",
+     "label": "Image format",
+     "type": "select",
+     "options": [
+      "png",
+      "jpeg",
+      "webp"
+     ]
+    },
+    {
+     "key": "quality",
+     "label": "Quality",
+     "type": "number",
+     "min": 1,
+     "max": 100
+    },
+    {
+     "key": "files",
+     "label": "Files",
+     "type": "text"
+    },
+    {
+     "key": "embed",
+     "label": "Embed",
+     "type": "select",
+     "options": [
+      "none",
+      "form",
+      "json"
+     ]
+    },
+    {
+     "key": "embedTitle",
+     "label": "Embed title",
+     "type": "text"
+    },
+    {
+     "key": "embedText",
+     "label": "Embed text",
+     "type": "text"
+    },
+    {
+     "key": "embedUrl",
+     "label": "Embed link",
+     "type": "text"
+    },
+    {
+     "key": "embedColor",
+     "label": "Embed colour",
+     "type": "color"
+    },
+    {
+     "key": "embedFields",
+     "label": "Embed fields",
+     "type": "text"
+    },
+    {
+     "key": "embedInline",
+     "label": "Fields side by side",
+     "type": "checkbox"
+    },
+    {
+     "key": "embedAuthor",
+     "label": "Embed author",
+     "type": "text"
+    },
+    {
+     "key": "embedFooter",
+     "label": "Embed footer",
+     "type": "text"
+    },
+    {
+     "key": "embedImage",
+     "label": "Show the first image in the embed",
+     "type": "checkbox"
+    },
+    {
+     "key": "embedTime",
+     "label": "Show the time",
+     "type": "checkbox"
+    },
+    {
+     "key": "embedJson",
+     "label": "Embed JSON",
+     "type": "text"
+    },
+    {
+     "key": "username",
+     "label": "Name of the sender",
+     "type": "text"
+    },
+    {
+     "key": "avatarUrl",
+     "label": "Picture of the sender",
+     "type": "text"
+    },
+    {
+     "key": "mentions",
+     "label": "Notify mentioned people",
+     "type": "checkbox"
+    },
+    {
+     "key": "threadId",
+     "label": "Thread ID",
+     "type": "text"
+    },
+    {
+     "key": "timeoutMs",
+     "label": "Timeout",
+     "type": "number",
+     "min": 100,
+     "max": 3600000
+    },
+    {
+     "key": "retries",
+     "label": "Retries",
+     "type": "number",
+     "min": 0,
+     "max": 10
+    },
+    {
+     "key": "result",
+     "label": "Store message ID in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Send (nothing) to Discord",
+     "problem": "Choose a webhook."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Send (nothing) to Discord",
+     "problem": "Choose a webhook."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Send (nothing) to Discord",
+     "problem": "Choose a webhook."
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Send (nothing) to Discord",
+     "problem": "Choose a webhook."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Send (nothing) to Discord",
+     "problem": "Choose a webhook."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Send (nothing) to Discord",
+     "problem": "Choose a webhook."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Send (nothing) to Discord",
+     "problem": "Choose a webhook."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Send (nothing) to Discord",
+     "problem": "Choose a webhook."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Send (nothing) to Discord",
+     "problem": "Choose a webhook."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Send (nothing) to Discord",
+     "problem": "Choose a webhook."
+    },
+    {
+     "params": {
+      "webhook": "hook_1"
+     },
+     "summary": "Send (nothing) to Discord",
+     "problem": "The message is empty. Add a text, an embed, an image or a file."
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "content": " Hello\nthere, this is a rather long text for a card "
+     },
+     "summary": "Send \"Hello there, this is a rather long text…\" to Discord",
+     "problem": null
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "content": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+     },
+     "summary": "Send \"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀…\" to Discord",
+     "problem": null
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     },
+     "summary": "Send \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…\" to Discord",
+     "problem": "The message can have at most 2000 characters."
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "images": [
+       "a",
+       "b"
+      ]
+     },
+     "summary": "Send files to Discord with 2 attachment(s)",
+     "problem": null
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "images": [
+       "a",
+       "b"
+      ],
+      "files": "x\nx\nx\nx\nx\nx\nx\nx\nx"
+     },
+     "summary": "Send files to Discord with 11 attachment(s)",
+     "problem": "A message can have at most 10 images and files."
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "files": "[\"C:\\\\a.txt\", \" \"]"
+     },
+     "summary": "Send files to Discord with 1 attachment(s)",
+     "problem": null
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "files": " a \r\n\n[b"
+     },
+     "summary": "Send files to Discord with 2 attachment(s)",
+     "problem": null
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "content": "x",
+      "username": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     },
+     "summary": "Send \"x\" to Discord",
+     "problem": "The name of the sender can have at most 80 characters."
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "content": "x",
+      "avatarUrl": "x"
+     },
+     "summary": "Send \"x\" to Discord",
+     "problem": "The picture of the sender must start with https://."
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "content": "x",
+      "threadId": "12a"
+     },
+     "summary": "Send \"x\" to Discord",
+     "problem": "The thread ID consists of digits only."
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "embed": "form"
+     },
+     "summary": "Send embed to Discord",
+     "problem": "The embed is empty."
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "embed": "form",
+      "images": [
+       "a"
+      ]
+     },
+     "summary": "Send embed to Discord with 1 attachment(s)",
+     "problem": null
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "embed": "form",
+      "images": [
+       "a"
+      ],
+      "embedImage": false
+     },
+     "summary": "Send embed to Discord with 1 attachment(s)",
+     "problem": "The embed is empty."
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "embed": "form",
+      "embedTitle": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     },
+     "summary": "Send embed to Discord",
+     "problem": "The embed title can have at most 256 characters."
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "embed": "form",
+      "embedUrl": "example.com"
+     },
+     "summary": "Send embed to Discord",
+     "problem": "The embed link must start with https://."
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "embed": "form",
+      "embedFields": "a: b\nc"
+     },
+     "summary": "Send embed to Discord",
+     "problem": "Embed fields: write one \"name: value\" per line."
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "embed": "form",
+      "embedFields": "a:"
+     },
+     "summary": "Send embed to Discord",
+     "problem": "Embed fields need a value. Names can have up to 256 characters and values up to 1024."
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "embed": "form",
+      "embedFields": "a: b: c"
+     },
+     "summary": "Send embed to Discord",
+     "problem": null
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "embed": "form",
+      "embedFields": "a: b\na: b\na: b\na: b\na: b\na: b\na: b\na: b\na: b\na: b\na: b\na: b\na: b\na: b\na: b\na: b\na: b\na: b\na: b\na: b\na: b\na: b\na: b\na: b\na: b\na: b"
+     },
+     "summary": "Send embed to Discord",
+     "problem": "An embed can have at most 25 fields."
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "embed": "form",
+      "embedFooter": "x",
+      "embedAuthor": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+     },
+     "summary": "Send embed to Discord",
+     "problem": "The embed author can have at most 256 characters."
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "embed": "form",
+      "embedFooter": "x"
+     },
+     "summary": "Send embed to Discord",
+     "problem": null
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "embed": "json",
+      "embedJson": "{\"title\": \"x\"}"
+     },
+     "summary": "Send embed to Discord",
+     "problem": null
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "embed": "json",
+      "embedJson": "[]"
+     },
+     "summary": "Send embed to Discord",
+     "problem": "The embed JSON must be an object or a list of up to 10 objects."
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "embed": "json",
+      "embedJson": "[1]"
+     },
+     "summary": "Send embed to Discord",
+     "problem": "The embed JSON must be an object or a list of up to 10 objects."
+    },
+    {
+     "params": {
+      "webhook": "hook_1",
+      "embed": "json",
+      "embedJson": "{"
+     },
+     "summary": "Send embed to Discord",
+     "problem": "The embed JSON must be an object or a list of up to 10 objects."
+    }
+   ]
+  },
+  {
+   "type": "vision.create",
+   "title": "Create recognition model",
+   "defaults": {
+    "model": "main",
+    "sizes": "same",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "model",
+     "label": "Model name",
+     "type": "text"
+    },
+    {
+     "key": "sizes",
+     "label": "Object size",
+     "type": "select",
+     "options": [
+      "same",
+      "flexible"
+     ]
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Create model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Create model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Create model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Create model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Create model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Create model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Create model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Create model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Create model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Create model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "model": " ",
+      "sizes": "flexible"
+     },
+     "summary": "Create model \"\"",
+     "problem": "Enter a model name."
+    }
+   ]
+  },
+  {
+   "type": "vision.add",
+   "title": "Add training image",
+   "defaults": {
+    "model": "main",
+    "image": [],
+    "what": "object",
+    "label": "",
+    "area": "full",
+    "x": 0,
+    "y": 0,
+    "width": 32,
+    "height": 32,
+    "surroundings": true,
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "model",
+     "label": "Model name",
+     "type": "text"
+    },
+    {
+     "key": "image",
+     "label": "Image",
+     "type": "images",
+     "max": 1
+    },
+    {
+     "key": "what",
+     "label": "The image shows",
+     "type": "select",
+     "options": [
+      "object",
+      "background"
+     ]
+    },
+    {
+     "key": "label",
+     "label": "Label",
+     "type": "text"
+    },
+    {
+     "key": "area",
+     "label": "Object position",
+     "type": "select",
+     "options": [
+      "full",
+      "region"
+     ]
+    },
+    {
+     "key": "x",
+     "label": "Left",
+     "type": "number",
+     "min": 0,
+     "max": 32768
+    },
+    {
+     "key": "y",
+     "label": "Top",
+     "type": "number",
+     "min": 0,
+     "max": 32768
+    },
+    {
+     "key": "width",
+     "label": "Width",
+     "type": "number",
+     "min": 1,
+     "max": 32768
+    },
+    {
+     "key": "height",
+     "label": "Height",
+     "type": "number",
+     "min": 1,
+     "max": 32768
+    },
+    {
+     "key": "surroundings",
+     "label": "Everything else is background",
+     "type": "checkbox"
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Add (no image) to \"main\" as (nothing)",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Add (no image) to \"main\" as (nothing)",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Add (no image) to \"main\" as (nothing)",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Add (no image) to \"main\" as (nothing)",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Add (no image) to \"main\" as (nothing)",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Add (no image) to \"main\" as (nothing)",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Add (no image) to \"main\" as (nothing)",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Add (no image) to \"main\" as (nothing)",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Add (no image) to \"main\" as (nothing)",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Add (no image) to \"main\" as (nothing)",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "image": [
+       "a"
+      ]
+     },
+     "summary": "Add a to \"main\" as (nothing)",
+     "problem": "Enter a label."
+    },
+    {
+     "params": {
+      "image": [
+       "a"
+      ],
+      "label": " coin "
+     },
+     "summary": "Add a to \"main\" as coin",
+     "problem": null
+    },
+    {
+     "params": {
+      "image": [
+       "a"
+      ],
+      "what": "background"
+     },
+     "summary": "Add a to \"main\" as background",
+     "problem": null
+    },
+    {
+     "params": {
+      "image": [
+       "a"
+      ],
+      "label": "coin",
+      "model": ""
+     },
+     "summary": "Add a to \"\" as coin",
+     "problem": "Enter a model name."
+    }
+   ]
+  },
+  {
+   "type": "vision.train",
+   "title": "Train recognition model",
+   "defaults": {
+    "model": "main",
+    "result": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "model",
+     "label": "Model name",
+     "type": "text"
+    },
+    {
+     "key": "result",
+     "label": "Store report in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Train model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Train model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Train model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Train model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Train model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Train model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Train model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Train model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Train model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Train model \"main\"",
+     "problem": null
+    }
+   ]
+  },
+  {
+   "type": "vision.save",
+   "title": "Save recognition model",
+   "defaults": {
+    "model": "main",
+    "path": "",
+    "withImages": true,
+    "overwrite": false,
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "model",
+     "label": "Model name",
+     "type": "text"
+    },
+    {
+     "key": "path",
+     "label": "Save as",
+     "type": "text"
+    },
+    {
+     "key": "withImages",
+     "label": "Include training images",
+     "type": "checkbox"
+    },
+    {
+     "key": "overwrite",
+     "label": "Replace existing file",
+     "type": "checkbox"
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Save model \"main\" → (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Save model \"main\" → (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Save model \"main\" → C:\\Data\\file.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Save model \"main\" → …g name\\long name\\long name\\long name\\ä€.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Save model \"main\" → a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Save model \"main\" → a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Save model \"main\" → a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Save model \"main\" → a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Save model \"main\" → a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Save model \"main\" → a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "model": " "
+     },
+     "summary": "Save model \"\" → a",
+     "problem": "Enter a model name."
+    }
+   ]
+  },
+  {
+   "type": "vision.load",
+   "title": "Open recognition model",
+   "defaults": {
+    "model": "main",
+    "path": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "model",
+     "label": "Model name",
+     "type": "text"
+    },
+    {
+     "key": "path",
+     "label": "Path",
+     "type": "text"
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Open model \"main\" from (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Open model \"main\" from (nothing)",
+     "problem": "Enter a path."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Open model \"main\" from C:\\Data\\file.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Open model \"main\" from …g name\\long name\\long name\\long name\\ä€.txt",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Open model \"main\" from a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Open model \"main\" from a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Open model \"main\" from a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Open model \"main\" from a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Open model \"main\" from a",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Open model \"main\" from a",
+     "problem": null
+    }
+   ]
+  },
+  {
+   "type": "vision.detect",
+   "title": "Recognize objects",
+   "defaults": {
+    "model": "main",
+    "image": [],
+    "area": "full",
+    "x": 0,
+    "y": 0,
+    "width": 800,
+    "height": 600,
+    "labels": "",
+    "confidence": 80,
+    "limit": 100,
+    "offsetX": 0,
+    "offsetY": 0,
+    "result": "",
+    "count": "",
+    "best": "",
+    "bestConfidence": "",
+    "bestX": "",
+    "bestY": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "model",
+     "label": "Model name",
+     "type": "text"
+    },
+    {
+     "key": "image",
+     "label": "Image",
+     "type": "images",
+     "max": 1
+    },
+    {
+     "key": "area",
+     "label": "Search in",
+     "type": "select",
+     "options": [
+      "full",
+      "region"
+     ]
+    },
+    {
+     "key": "x",
+     "label": "Left",
+     "type": "number",
+     "min": 0,
+     "max": 32768
+    },
+    {
+     "key": "y",
+     "label": "Top",
+     "type": "number",
+     "min": 0,
+     "max": 32768
+    },
+    {
+     "key": "width",
+     "label": "Width",
+     "type": "number",
+     "min": 1,
+     "max": 32768
+    },
+    {
+     "key": "height",
+     "label": "Height",
+     "type": "number",
+     "min": 1,
+     "max": 32768
+    },
+    {
+     "key": "labels",
+     "label": "Only these labels",
+     "type": "text"
+    },
+    {
+     "key": "confidence",
+     "label": "Lowest confidence",
+     "type": "number",
+     "min": 0,
+     "max": 100
+    },
+    {
+     "key": "limit",
+     "label": "Most results",
+     "type": "number",
+     "min": 1,
+     "max": 1000
+    },
+    {
+     "key": "offsetX",
+     "label": "Add to X",
+     "type": "number",
+     "min": -100000,
+     "max": 100000
+    },
+    {
+     "key": "offsetY",
+     "label": "Add to Y",
+     "type": "number",
+     "min": -100000,
+     "max": 100000
+    },
+    {
+     "key": "result",
+     "label": "Store results in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "count",
+     "label": "Store number in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "best",
+     "label": "Store best label in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "bestConfidence",
+     "label": "Store its confidence in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "bestX",
+     "label": "Store its center X in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "bestY",
+     "label": "Store its center Y in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Find objects in (no image) with \"main\"",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Find objects in (no image) with \"main\"",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Find objects in (no image) with \"main\"",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Find objects in (no image) with \"main\"",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Find objects in (no image) with \"main\"",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Find objects in (no image) with \"main\"",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Find objects in (no image) with \"main\"",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Find objects in (no image) with \"main\"",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Find objects in (no image) with \"main\"",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Find objects in (no image) with \"main\"",
+     "problem": "Choose an image."
+    },
+    {
+     "params": {
+      "image": [
+       "a"
+      ]
+     },
+     "summary": "Find objects in a with \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "image": [
+       "a"
+      ],
+      "labels": "coin\r\n\n gem "
+     },
+     "summary": "Find coin, gem in a with \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "image": [
+       "a"
+      ],
+      "labels": "[\"coin\", \"gem\"]"
+     },
+     "summary": "Find coin, gem in a with \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "image": [
+       "a"
+      ],
+      "labels": "a long label\na long label\na long label\na long label\na long label\na long label\na long label\na long label\na long label\n"
+     },
+     "summary": "Find a long label, a long label, a long labe… in a with \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "image": [
+       "a"
+      ],
+      "model": ""
+     },
+     "summary": "Find objects in a with \"\"",
+     "problem": "Enter a model name."
+    }
+   ]
+  },
+  {
+   "type": "vision.info",
+   "title": "Get model details",
+   "defaults": {
+    "model": "main",
+    "result": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "model",
+     "label": "Model name",
+     "type": "text"
+    },
+    {
+     "key": "result",
+     "label": "Store details in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Details of model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Details of model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Details of model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Details of model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Details of model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Details of model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Details of model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Details of model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Details of model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Details of model \"main\"",
+     "problem": null
+    }
+   ]
+  },
+  {
+   "type": "vision.close",
+   "title": "Close recognition model",
+   "defaults": {
+    "model": "main",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "model",
+     "label": "Model name",
+     "type": "text"
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Close model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Close model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Close model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Close model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Close model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Close model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Close model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Close model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Close model \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Close model \"main\"",
+     "problem": null
+    }
+   ]
+  }
+ ],
+ "expressions": [
+  {
+   "src": "json(a)",
+   "problem": null
+  },
+  {
+   "src": "json(a, \"b\", 1)",
+   "problem": "Use json(text, \"path\")."
+  },
+  {
+   "src": "json_count(a, \"x\")",
+   "problem": null
+  },
+  {
+   "src": "json_count()",
+   "problem": "Use json_count(text, \"path\")."
+  },
+  {
+   "src": "is_json(a)",
+   "problem": null
+  },
+  {
+   "src": "is_json(a, 1)",
+   "problem": "Use is_json(text)."
+  },
+  {
+   "src": "quote(a)",
+   "problem": null
+  },
+  {
+   "src": "quote()",
+   "problem": "Use quote(text)."
+  },
+  {
+   "src": "encode(a)",
+   "problem": null
+  },
+  {
+   "src": "encode(a, a)",
+   "problem": "Use encode(text)."
+  },
+  {
+   "src": "json + 1",
+   "problem": null
+  },
+  {
+   "src": "json(json)",
+   "problem": null
+  },
+  {
+   "src": "jsn(a)",
+   "problem": "Unknown function \"jsn\"."
+  },
+  {
+   "src": "min()",
+   "problem": "Use min(a, b)."
+  },
+  {
+   "src": "random(1)",
+   "problem": "Use random(from, to)."
+  }
+ ]
+}

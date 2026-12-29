@@ -5,7 +5,7 @@
 import { create } from 'zustand';
 import type { Folder, Macro } from '@core/types';
 import type { NewMacroInput } from '@core/factory';
-import type { AppInfo, AppSettings, BackendStatus, RecoveryInfo } from '@shared/api';
+import { DEFAULT_SETTINGS, type AppInfo, type AppSettings, type BackendStatus, type RecoveryInfo, type WebhookInfo } from '@shared/api';
 import { applyTheme } from '../utils/theme';
 
 const api = window.monomacro;
@@ -50,6 +50,7 @@ interface AppState {
   macros: Macro[];
   folders: Folder[];
   settings: AppSettings;
+  webhooks: WebhookInfo[];
   info: AppInfo | null;
   backend: BackendStatus | null;
   backendLoading: boolean;
@@ -66,6 +67,7 @@ interface AppState {
   bootstrap: () => Promise<void>;
   refreshMacros: () => Promise<void>;
   refreshBackend: (force?: boolean) => Promise<void>;
+  refreshWebhooks: () => Promise<void>;
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   openEditor: (id: string) => void;
   goHome: () => void;
@@ -107,16 +109,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   bootError: null,
   macros: [],
   folders: [],
-  settings: {
-    theme: 'dark',
-    accent: '#2ee6a6',
-    gridSize: 20,
-    snapToGrid: true,
-    showGrid: true,
-    showMinimap: true,
-    confirmDelete: true,
-    recentIds: []
-  },
+  settings: DEFAULT_SETTINGS,
+  webhooks: [],
   info: null,
   backend: null,
   backendLoading: false,
@@ -151,6 +145,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         ready: true
       });
       void get().refreshBackend();
+      void get().refreshWebhooks().catch(() => undefined);
     } catch (err) {
       set({ booting: false, bootError: errorMessage(err) });
     }
@@ -163,6 +158,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     } catch (err) {
       get().pushToast('error', 'Could not refresh the library', errorMessage(err));
     }
+  },
+
+  async refreshWebhooks() {
+    set({ webhooks: await api.webhooks.list() });
   },
 
   async refreshBackend(force = false) {

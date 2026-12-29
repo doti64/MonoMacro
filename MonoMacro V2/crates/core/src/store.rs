@@ -3,6 +3,7 @@
 //! Every document is its own file and is replaced atomically, so a crash or
 //! power loss leaves either the old or the new version, never a broken one.
 
+use crate::access::{self, Access, FolderGrant};
 use crate::io;
 use crate::model::{Folder, Macro, RunStatus, Stats};
 use crate::templates::{self, NewMacro};
@@ -64,6 +65,9 @@ pub struct Settings {
     pub show_minimap: bool,
     pub confirm_delete: bool,
     pub recent_ids: Vec<String>,
+    /// See `access`.
+    pub allowed_folders: Vec<FolderGrant>,
+    pub allowed_sites: Vec<String>,
 }
 
 impl Default for Settings {
@@ -86,6 +90,8 @@ impl Settings {
             show_grid: on("showGrid"),
             show_minimap: on("showMinimap"),
             confirm_delete: on("confirmDelete"),
+            allowed_folders: access::read_folders(raw),
+            allowed_sites: access::read_sites(raw),
             recent_ids: recent.filter_map(Json::as_str).take(24).map(str::to_owned).collect(),
         }
     }
@@ -401,6 +407,15 @@ impl Store {
         }
         self.save_settings()?;
         Ok(self.settings())
+    }
+
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    /// What macros may do outside of MonoMacro.
+    pub fn access(&self) -> Access {
+        Access { folders: self.settings.allowed_folders.clone(), sites: self.settings.allowed_sites.clone() }
     }
 
     /* ---- Recovery draft ---- */

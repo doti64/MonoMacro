@@ -1,0 +1,356 @@
+{
+  "format": "monomacro",
+  "version": 2,
+  "app": "MonoMacro 2.0.0",
+  "exportedAt": "2026-12-29T12:00:00.000Z",
+  "macro": {
+    "id": "m_find_object",
+    "name": "Find object",
+    "description": "Opens the model of the example \"Train recognition\", looks for a coin in a part of the screen every second for a minute and logs where it is. Replace the log step with a click to use it.",
+    "icon": "target",
+    "iconColor": "#e58fd0",
+    "tags": [
+      "recognition"
+    ],
+    "folderId": null,
+    "favorite": false,
+    "createdAt": "2026-12-29T12:00:00.000Z",
+    "updatedAt": "2026-12-29T12:00:00.000Z",
+    "settings": {
+      "repeat": 1,
+      "repeatDelayMs": 0
+    },
+    "actions": [
+      {
+        "id": "s1",
+        "type": "vision.load",
+        "params": {
+          "model": "objects"
+        },
+        "enabled": true,
+        "order": 0,
+        "pos": {
+          "x": 80,
+          "y": 80
+        },
+        "groupId": null,
+        "bindings": {
+          "path": "folder + \"\\\\objects.mmvision\""
+        }
+      },
+      {
+        "id": "s2",
+        "type": "flow.loop",
+        "params": {
+          "mode": "count",
+          "count": 60,
+          "intervalMs": 1000
+        },
+        "enabled": true,
+        "order": 1,
+        "pos": {
+          "x": 80,
+          "y": 220
+        },
+        "groupId": null
+      },
+      {
+        "id": "s3",
+        "type": "custom.run",
+        "params": {
+          "target": "op_find",
+          "args": {
+            "v_model": "\"objects\"",
+            "v_label": "\"coin\"",
+            "v_left": "0",
+            "v_top": "0",
+            "v_width": "1000",
+            "v_height": "700"
+          },
+          "results": {
+            "v_found": "found",
+            "v_x": "x",
+            "v_y": "y"
+          }
+        },
+        "enabled": true,
+        "order": 2,
+        "pos": {
+          "x": 420,
+          "y": 360
+        },
+        "groupId": null
+      },
+      {
+        "id": "s4",
+        "type": "flow.if",
+        "params": {
+          "condition": {
+            "type": "expr",
+            "expression": "found"
+          }
+        },
+        "enabled": true,
+        "order": 3,
+        "pos": {
+          "x": 420,
+          "y": 500
+        },
+        "groupId": null
+      },
+      {
+        "id": "s5",
+        "type": "flow.log",
+        "params": {
+          "message": "",
+          "level": "info"
+        },
+        "enabled": true,
+        "order": 4,
+        "pos": {
+          "x": 760,
+          "y": 640
+        },
+        "groupId": null,
+        "bindings": {
+          "message": "\"Coin at \" + x + \", \" + y"
+        }
+      }
+    ],
+    "connections": [
+      {
+        "id": "s1:out",
+        "from": "s1",
+        "fromPort": "out",
+        "to": "s2"
+      },
+      {
+        "id": "s2:body",
+        "from": "s2",
+        "fromPort": "body",
+        "to": "s3"
+      },
+      {
+        "id": "s3:out",
+        "from": "s3",
+        "fromPort": "out",
+        "to": "s4"
+      },
+      {
+        "id": "s4:true",
+        "from": "s4",
+        "fromPort": "true",
+        "to": "s5"
+      }
+    ],
+    "groups": [],
+    "variables": [
+      {
+        "id": "v_folder",
+        "name": "folder",
+        "type": "text",
+        "value": "C:\\MonoMacro\\Training",
+        "description": ""
+      },
+      {
+        "id": "v_found",
+        "name": "found",
+        "type": "boolean",
+        "value": false,
+        "description": ""
+      },
+      {
+        "id": "v_x",
+        "name": "x",
+        "type": "number",
+        "value": 0,
+        "description": ""
+      },
+      {
+        "id": "v_y",
+        "name": "y",
+        "type": "number",
+        "value": 0,
+        "description": ""
+      }
+    ],
+    "operations": [
+      {
+        "id": "op_find",
+        "name": "Find in region",
+        "description": "Captures a region of the screen and returns where the best match is, in the coordinates of the mouse steps.",
+        "inputs": [
+          {
+            "id": "v_model",
+            "name": "model",
+            "type": "text",
+            "value": "main",
+            "description": ""
+          },
+          {
+            "id": "v_label",
+            "name": "label",
+            "type": "text",
+            "value": "",
+            "description": "Empty for all labels"
+          },
+          {
+            "id": "v_left",
+            "name": "left",
+            "type": "number",
+            "value": 0,
+            "description": ""
+          },
+          {
+            "id": "v_top",
+            "name": "top",
+            "type": "number",
+            "value": 0,
+            "description": ""
+          },
+          {
+            "id": "v_width",
+            "name": "width",
+            "type": "number",
+            "value": 800,
+            "description": ""
+          },
+          {
+            "id": "v_height",
+            "name": "height",
+            "type": "number",
+            "value": 600,
+            "description": ""
+          }
+        ],
+        "outputs": [
+          {
+            "id": "v_found",
+            "name": "found",
+            "type": "boolean",
+            "value": false,
+            "description": ""
+          },
+          {
+            "id": "v_x",
+            "name": "x",
+            "type": "number",
+            "value": 0,
+            "description": ""
+          },
+          {
+            "id": "v_y",
+            "name": "y",
+            "type": "number",
+            "value": 0,
+            "description": ""
+          },
+          {
+            "id": "v_all",
+            "name": "all",
+            "type": "text",
+            "value": "",
+            "description": "JSON list of all results"
+          }
+        ],
+        "variables": [
+          {
+            "id": "v_shot",
+            "name": "shot",
+            "type": "image",
+            "value": "",
+            "description": ""
+          },
+          {
+            "id": "v_n",
+            "name": "n",
+            "type": "number",
+            "value": 0,
+            "description": ""
+          }
+        ],
+        "actions": [
+          {
+            "id": "op_find_1",
+            "type": "screen.capture",
+            "params": {
+              "area": "region",
+              "result": "shot"
+            },
+            "enabled": true,
+            "order": 0,
+            "pos": {
+              "x": 80,
+              "y": 80
+            },
+            "groupId": null,
+            "bindings": {
+              "x": "left",
+              "y": "top",
+              "width": "width",
+              "height": "height"
+            }
+          },
+          {
+            "id": "op_find_2",
+            "type": "vision.detect",
+            "params": {
+              "image": [
+                "shot"
+              ],
+              "result": "all",
+              "count": "n",
+              "bestX": "x",
+              "bestY": "y"
+            },
+            "enabled": true,
+            "order": 1,
+            "pos": {
+              "x": 80,
+              "y": 220
+            },
+            "groupId": null,
+            "bindings": {
+              "model": "model",
+              "labels": "label",
+              "offsetX": "left",
+              "offsetY": "top"
+            }
+          },
+          {
+            "id": "op_find_3",
+            "type": "var.set",
+            "params": {
+              "name": "found",
+              "value": "n > 0"
+            },
+            "enabled": true,
+            "order": 2,
+            "pos": {
+              "x": 80,
+              "y": 360
+            },
+            "groupId": null
+          }
+        ],
+        "connections": [
+          {
+            "id": "op_find_1:out",
+            "from": "op_find_1",
+            "fromPort": "out",
+            "to": "op_find_2"
+          },
+          {
+            "id": "op_find_2:out",
+            "from": "op_find_2",
+            "fromPort": "out",
+            "to": "op_find_3"
+          }
+        ],
+        "groups": []
+      }
+    ],
+    "scripts": [],
+    "assets": []
+  }
+}

@@ -18,6 +18,31 @@ export interface AppSettings {
   confirmDelete: boolean;
   /** Most recently opened macro ids (newest first). */
   recentIds: string[];
+  /** Folders that file steps may use. */
+  allowedFolders: FolderGrant[];
+  /** Sites that network steps may use: `example.com`, `*.example.com`, `host:8080` or `*`. */
+  allowedSites: string[];
+}
+
+/** `write` can add files, only `full` can replace, move and delete them. */
+/** A Discord webhook without its address. */
+export interface WebhookInfo {
+  id: string;
+  name: string;
+}
+
+export type FolderAccess = 'read' | 'write' | 'full';
+
+export interface FolderGrant {
+  path: string;
+  access: FolderAccess;
+}
+
+/** Why a site cannot be added to `allowedSites`, or null. */
+export function siteError(site: string): string | null {
+  const name = site.trim().toLowerCase();
+  if (name === '*' || /^(\*\.)?([^\s/:?#@*[\]\\]+|\[[0-9a-f:.]+\])(:(\d{1,5}|\*))?$/.test(name)) return null;
+  return 'Enter only the name of the site, such as example.com or localhost:8080.';
 }
 
 export const ACCENT_PRESETS = ['#2ee6a6', '#4f8cff', '#b78cff', '#ffb020', '#ff5d73', '#22b8cf', '#f06595', '#94a3b8'];
@@ -30,7 +55,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showGrid: true,
   showMinimap: true,
   confirmDelete: true,
-  recentIds: []
+  recentIds: [],
+  allowedFolders: [],
+  allowedSites: []
 };
 
 export type RunMode = 'real' | 'dry';
@@ -186,12 +213,21 @@ export interface MonoMacroApi {
     get(): Promise<AppSettings>;
     update(patch: Partial<AppSettings>): Promise<AppSettings>;
   };
+  /** Discord webhooks. Addresses can be saved, but never read. */
+  webhooks: {
+    list(): Promise<WebhookInfo[]>;
+    /** A webhook with the same name gets the new address. */
+    save(name: string, address: string): Promise<WebhookInfo>;
+    remove(id: string): Promise<void>;
+  };
   files: {
     importMacros(): Promise<ImportResult>;
     /** One macro → save-file dialog; several macros → pick a folder and write one file per macro. */
     exportMacros(macros: Macro[]): Promise<ExportResult>;
     /** Asks where to save a run log and writes it as a UTF-8 text file. */
     saveLog(suggestedName: string, text: string): Promise<ExportResult>;
+    /** Asks for a folder. null if the dialog was cancelled. */
+    pickFolder(): Promise<string | null>;
   };
   run: {
     start(req: RunRequest): Promise<RunStartResult>;

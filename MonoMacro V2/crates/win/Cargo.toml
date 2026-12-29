@@ -8,6 +8,7 @@ authors.workspace = true
 
 [dependencies]
 monomacro-core = { path = "../core" }
+monomacro-modules = { path = "../modules" }
 arboard = { version = "3.7", default-features = false, features = ["image-data"] }
 base64 = "0.22"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }

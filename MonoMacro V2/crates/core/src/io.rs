@@ -33,7 +33,7 @@ fn needs_format_2(m: &Macro) -> bool {
     !(empty && e.inputs.is_empty() && e.outputs.is_empty() && e.variables.is_empty() && e.name == "Main" && e.description.is_empty())
         || m.body.actions.iter().any(|a| {
             a.bindings.is_some()
-                || ["script.", "custom.", "var."].iter().any(|p| a.kind.starts_with(p))
+                || ["script.", "custom.", "var.", "file.", "http.", "ws.", "screen.", "image.", "discord.", "vision."].iter().any(|p| a.kind.starts_with(p))
                 || a.kind == "system.asset"
                 || a.params.get("condition").and_then(|c| c.get("type")).and_then(Json::as_str) == Some("expr")
         })
@@ -394,6 +394,7 @@ impl Checker {
             let kind = match str_of(v, "type") {
                 "text" => ValueType::Text,
                 "boolean" => ValueType::Boolean,
+                "image" => ValueType::Image,
                 _ => ValueType::Number,
             };
             let value = v.get("value").and_then(Value::from_json).and_then(|v| v.convert(kind).ok());

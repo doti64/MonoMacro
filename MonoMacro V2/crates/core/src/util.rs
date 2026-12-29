@@ -3,6 +3,7 @@
 
 use chrono::{SecondsFormat, Utc};
 use serde_json::Value as Json;
+use std::borrow::Cow;
 
 pub type Params = serde_json::Map<String, Json>;
 
@@ -65,6 +66,11 @@ pub fn text<'a>(params: &'a Params, key: &str, fallback: &'a str) -> &'a str {
     params.get(key).and_then(Json::as_str).unwrap_or(fallback)
 }
 
+/// A list of texts.
+pub fn texts<'a>(params: &'a Params, key: &str) -> Vec<&'a str> {
+    params.get(key).and_then(Json::as_array).into_iter().flatten().filter_map(Json::as_str).collect()
+}
+
 pub fn flag(params: &Params, key: &str) -> bool {
     params.get(key).and_then(Json::as_bool).unwrap_or(false)
 }
@@ -96,6 +102,44 @@ pub fn truncate(text: &str, max: usize) -> String {
     }
     let mut out: String = line.chars().take(max.saturating_sub(1)).collect();
     out.push('…');
+    out
+}
+
+/// Hides the secret part of Discord webhook addresses. Applied to everything that is shown or logged.
+pub fn mask_webhooks(text: &str) -> Cow<'_, str> {
+    const MARK: &str = "/webhooks/";
+    if !text.contains(MARK) {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(MARK) {
+        let (before, after) = rest.split_at(at + MARK.len());
+        let id = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        let secret = after[id..].strip_prefix('/').unwrap_or("");
+        let length = secret.find(|c: char| !(c.is_ascii_alphanumeric() || "-_%".contains(c))).unwrap_or(secret.len());
+        out += before;
+        out += &after[..id];
+        rest = &after[id..];
+        if length > 0 {
+            out += "/•••";
+            rest = &secret[length..];
+        }
+    }
+    out += rest;
+    Cow::Owned(out)
+}
+
+/// Encodes everything but letters, digits and `-_.~`.
+pub fn url_encode(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for b in text.bytes() {
+        if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+            out.push(b.into());
+        } else {
+            out += &format!("%{b:02X}");
+        }
+    }
     out
 }
 

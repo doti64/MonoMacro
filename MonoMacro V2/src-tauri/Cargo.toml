@@ -11,6 +11,7 @@ tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
 monomacro-core = { path = "../crates/core" }
+monomacro-modules = { path = "../crates/modules" }
 monomacro-win = { path = "../crates/win" }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 parking_lot = "0.12"

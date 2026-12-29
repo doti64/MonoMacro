@@ -1,4 +1,4 @@
-import { Blocks, Bug, CircleHelp, FileJson, GitBranch, ListTree, Workflow } from 'lucide-react';
+import { Blocks, Bug, Camera, CircleHelp, FileJson, GitBranch, Globe, ListTree, ScanSearch, Workflow } from 'lucide-react';
 import { useAppStore } from '../../stores/appStore';
 import { Modal } from '../common/Modal';
 
@@ -105,6 +105,52 @@ export function HelpDialog() {
               Click <code>f(x)</code> next to a setting to calculate it, e.g. <code>x + 10</code> or <code>"Round " + count</code>. Text goes in quotes.
             </li>
             <li>Scripts cannot call themselves, directly or through others.</li>
+          </ul>
+        </section>
+
+        <section className="help-card">
+          <div className="help-card-head">
+            <Globe size={15} />
+            <span>Files & network</span>
+          </div>
+          <p>
+            Macros can only use the folders and sites you allow under <strong>Settings</strong>. This list belongs to your computer, not to a macro, so an imported macro cannot give itself access.
+          </p>
+          <ul>
+            <li>Results go to variables. Read JSON with <code>json(answer, "items[0].name")</code>, count a list with <code>json_count(files)</code>.</li>
+            <li>Set “If it fails” to “Continue” for macros that run for a long time, and check the stored error with an If step.</li>
+            <li>Files are deleted to the recycle bin unless a step says otherwise. Replacing, moving and deleting needs full access to the folder.</li>
+            <li>Dry runs read files, but they change nothing and connect to nothing.</li>
+          </ul>
+        </section>
+
+        <section className="help-card">
+          <div className="help-card-head">
+            <Camera size={15} />
+            <span>Images & Discord</span>
+          </div>
+          <p>
+            <strong>Capture screen</strong> puts a picture into an image variable. Resize it, save it, hand it to a custom operation or send it with <strong>Send Discord message</strong>. The screen is only captured when such a step runs, and images are gone when the run ends.
+          </p>
+          <ul>
+            <li>Add webhooks under <strong>Settings</strong>. Their addresses are encrypted on this computer. Macros only contain a reference, so exported macros do not reveal them.</li>
+            <li>Discord limits how fast messages can be sent. MonoMacro waits as long as Discord asks for and then goes on.</li>
+            <li>An If step can compare images: <code>before != after</code> is true if anything has changed.</li>
+          </ul>
+        </section>
+
+        <section className="help-card">
+          <div className="help-card-head">
+            <ScanSearch size={15} />
+            <span>Recognition</span>
+          </div>
+          <p>
+            Teach a model to find icons, buttons or sprites: <strong>Create recognition model</strong>, <strong>Add training image</strong> for each example, <strong>Train</strong> and <strong>Save</strong>. Other macros open the file and use <strong>Recognize objects</strong> on a captured image. Everything stays on this computer.
+          </p>
+          <ul>
+            <li>Also add screenshots without the objects as background. Without them the model makes many mistakes.</li>
+            <li>It finds things that look nearly the same every time. It does not find rotated objects and does not understand categories such as “any cat”.</li>
+            <li>For a captured region, enter its left and top under “Add to X” and “Add to Y”, so that the results fit the mouse steps.</li>
           </ul>
         </section>
 

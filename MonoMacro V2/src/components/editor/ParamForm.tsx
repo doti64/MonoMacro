@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { Keyboard } from 'lucide-react';
 import { comboFromDomEvent, normalizeCombo, parseCombo } from '@core/keys';
 import type { ActionDefinition, ActionInstance, MacroAsset, ParamField, Params } from '@core/types';
+import { imageNames } from '@core/actions/screen';
 import { normalizeHexColor } from '@core/conditions';
 import { bindingFor, setBinding } from '@core/project';
+import { useAppStore } from '../../stores/appStore';
 import { useEditorStore } from '../../stores/editorStore';
 import { cx } from '../../utils/format';
 import { NumberInput } from '../common/NumberInput';
@@ -313,9 +315,61 @@ function AssetField({ field, action }: FieldProps) {
 
 function VariableField({ field, action }: FieldProps) {
   const commit = useCommit(action);
+  const output = field.type === 'output';
   return (
     <FieldShell field={field} action={action}>
-      <VariableSelect value={String(action.params[field.key] ?? '')} label={field.label} none="Choose…" onChange={(v) => commit(field.key, v, true)} />
+      <VariableSelect value={String(action.params[field.key] ?? '')} label={field.label} none={output ? 'Do not store' : 'Choose…'} newType={output ? field.valueType : 'number'} only={output ? (field.valueType === 'image' ? 'images' : 'values') : undefined} onChange={(v) => commit(field.key, v, true)} />
+    </FieldShell>
+  );
+}
+
+/** Image variables that a step uses, in order. */
+function ImagesField({ field, action }: FieldProps) {
+  const commit = useCommit(action);
+  if (field.type !== 'images') return null;
+  const names = imageNames(action.params, field.key);
+  const set = (index: number, name: string): void => commit(field.key, name ? [...names.slice(0, index), name, ...names.slice(index + 1)] : names.filter((_, i) => i !== index), true);
+  // An empty choice at the end adds one more.
+  const rows = names.length < field.max ? [...names, ''] : names;
+  return (
+    <FieldShell field={field} action={action}>
+      <div className="image-list">
+        {rows.map((name, i) => (
+          <VariableSelect
+            key={i}
+            value={name}
+            label={field.max > 1 ? `${field.label} ${i + 1}` : field.label}
+            none={name ? 'Remove' : field.max === 1 ? 'Choose…' : names.length ? 'Add another image…' : 'No images'}
+            newType="image"
+            only="images"
+            onChange={(v) => set(i, v)}
+          />
+        ))}
+      </div>
+    </FieldShell>
+  );
+}
+
+function WebhookField({ field, action }: FieldProps) {
+  const commit = useCommit(action);
+  const webhooks = useAppStore((s) => s.webhooks);
+  const value = typeof action.params[field.key] === 'string' ? (action.params[field.key] as string) : '';
+  const missing = value !== '' && !webhooks.some((w) => w.id === value);
+  return (
+    <FieldShell
+      field={field}
+      action={action}
+      hint={missing ? <span className="field-error">This webhook is not set up on this computer. Choose another one.</span> : webhooks.length === 0 ? 'Add a webhook under Settings > Discord webhooks first.' : undefined}
+    >
+      <select className={cx('select', missing && 'input-invalid')} value={value} aria-label={field.label} onChange={(e) => commit(field.key, e.target.value, true)}>
+        <option value="">Choose…</option>
+        {missing && <option value={value}>(missing webhook)</option>}
+        {webhooks.map((w) => (
+          <option key={w.id} value={w.id}>
+            {w.name}
+          </option>
+        ))}
+      </select>
     </FieldShell>
   );
 }
@@ -368,7 +422,12 @@ function ParamFieldView({ field, action }: FieldProps) {
     case 'asset':
       return <AssetField field={field} action={action} />;
     case 'variable':
+    case 'output':
       return <VariableField field={field} action={action} />;
+    case 'images':
+      return <ImagesField field={field} action={action} />;
+    case 'webhook':
+      return <WebhookField field={field} action={action} />;
     case 'expression':
       return <ExpressionField field={field} action={action} />;
     default:

@@ -3,6 +3,8 @@ import { ACCENT_PRESETS } from '@shared/api';
 import { toast, useAppStore } from '../../stores/appStore';
 import { cx } from '../../utils/format';
 import { Modal } from '../common/Modal';
+import { AccessSettings } from './AccessSettings';
+import { WebhookSettings } from './WebhookSettings';
 
 function Switch({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: string }) {
   return <button type="button" role="switch" aria-checked={checked} aria-label={label} className={cx('switch', checked && 'on')} onClick={() => onChange(!checked)}>
@@ -36,7 +38,7 @@ export function SettingsDialog() {
   return (
     <Modal
       title="Settings"
-      subtitle="Appearance, canvas behaviour and Windows backend status."
+      subtitle="Appearance, canvas behaviour, access for macros and Windows backend status."
       icon={<SlidersHorizontal size={16} />}
       width={660}
       onClose={close}
@@ -160,6 +162,9 @@ export function SettingsDialog() {
             <Switch checked={settings.confirmDelete} onChange={(v) => void updateSettings({ confirmDelete: v })} label="Confirm before deleting" />
           </div>
         </section>
+
+        <AccessSettings />
+        <WebhookSettings />
 
         <section className="settings-section">
           <div className="settings-head">

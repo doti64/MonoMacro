@@ -2,7 +2,7 @@
 //! additional warnings) while editing, see `src/core/validate.ts`.
 
 use crate::actions::{self, FieldKind, Role};
-use crate::expr::expression_error;
+use crate::expr::{expression_error, ValueType};
 use crate::model::{Action, Body, Macro, ScriptInfo};
 use serde_json::Value as Json;
 use std::collections::{HashMap, HashSet};
@@ -83,12 +83,16 @@ fn call_path(mac: &Macro, from: &str, to: &str) -> Option<Vec<String>> {
 fn check_body(mac: &Macro, info: &ScriptInfo, body: &Body, out: &mut Vec<Issue>) {
     let names: HashSet<&str> =
         [&info.inputs, &info.outputs, &info.variables, &mac.variables].into_iter().flatten().map(|v| v.name.as_str()).collect();
+    // Own variables hide shared ones of the same name.
+    let own = || [&info.inputs, &info.outputs, &info.variables].into_iter().flatten();
+    let shared = mac.variables.iter().filter(|v| !own().any(|o| o.name == v.name));
+    let images: HashSet<&str> = own().chain(shared).filter(|v| v.kind == ValueType::Image).map(|v| v.name.as_str()).collect();
     let mut by_id: HashMap<&str, &Action> = HashMap::new();
     for a in &body.actions {
         if by_id.insert(&a.id, a).is_some() {
             out.push(Issue { node_id: Some(a.id.clone()), message: "Duplicate action identifier.".into() });
         }
-        if let Some(problem) = check_action(mac, info, a, &names) {
+        if let Some(problem) = check_action(mac, info, a, &names, &images) {
             out.push(Issue { node_id: Some(a.id.clone()), message: format!("{}: {problem}", actions::def(&a.kind).title) });
         }
     }
@@ -112,7 +116,7 @@ fn check_body(mac: &Macro, info: &ScriptInfo, body: &Body, out: &mut Vec<Issue>)
     }
 }
 
-fn check_action(mac: &Macro, info: &ScriptInfo, a: &Action, names: &HashSet<&str>) -> Option<String> {
+fn check_action(mac: &Macro, info: &ScriptInfo, a: &Action, names: &HashSet<&str>, images: &HashSet<&str>) -> Option<String> {
     let Some(def) = actions::find(&a.kind) else {
         return Some(format!("Unknown action type \"{}\". It may come from a newer MonoMacro version.", a.kind));
     };
@@ -137,6 +141,27 @@ fn check_action(mac: &Macro, info: &ScriptInfo, a: &Action, names: &HashSet<&str
             FieldKind::Expression => expression_error(&text(value), names),
             FieldKind::Variable if !names.contains(text(value).as_str()) => {
                 return Some(format!("Variable \"{}\" does not exist here.", text(value)));
+            }
+            FieldKind::Output if field.key == "errorTo" && text(a.params.get("onError")) != "continue" => None,
+            FieldKind::Output | FieldKind::ImageOutput if !text(value).is_empty() => {
+                let (name, wants_image) = (text(value), matches!(field.kind, FieldKind::ImageOutput));
+                match (names.contains(name.as_str()), images.contains(name.as_str())) {
+                    (false, _) => return Some(format!("Variable \"{name}\" does not exist here.")),
+                    (_, true) if !wants_image => return Some(format!("Variable \"{name}\" is for images. Choose another one.")),
+                    (_, false) if wants_image => return Some(format!("Variable \"{name}\" is not an image variable.")),
+                    _ => None,
+                }
+            }
+            FieldKind::Images(_) => {
+                for name in crate::util::texts(&a.params, field.key) {
+                    if !names.contains(name) {
+                        return Some(format!("Variable \"{name}\" does not exist here."));
+                    }
+                    if !images.contains(name) {
+                        return Some(format!("Variable \"{name}\" is not an image variable."));
+                    }
+                }
+                None
             }
             // Loops only use their condition in "while" mode.
             FieldKind::Condition if def.role == Role::If || text(a.params.get("mode")) == "while" => value

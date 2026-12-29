@@ -1,12 +1,20 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/win", "src-tauri"]
+members = ["crates/core", "crates/modules", "crates/vision", "crates/win", "src-tauri"]
 
 [workspace.package]
 version = "2.0.0"
 edition = "2021"
 license = "MIT"
 authors = ["MonoMacro"]
+
+# Training is far too slow without optimization.
+[profile.dev.package]
+monomacro-vision.opt-level = 3
+fast_image_resize.opt-level = 3
+png.opt-level = 3
+miniz_oxide.opt-level = 3
+fdeflate.opt-level = 3
 
 [profile.release]
 # Unwinding stays on: a panic in a run must end that run, never the app.

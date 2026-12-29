@@ -3,15 +3,19 @@
 
 use crate::input::{self, Blocked};
 use crate::power::KeepAwake;
-use crate::screen::{self, PixelError};
+use crate::screen::{self, CaptureError, PixelError};
 use crate::shell::{self, CopyError};
 use crate::time::Sleeper;
 use monomacro_core::actions::{Button, LogLevel};
 use monomacro_core::control::Control;
 use monomacro_core::debugger::Debugger;
 use monomacro_core::engine::{Fault, Host};
+use monomacro_core::expr::Value;
 use monomacro_core::keys::{vk_name, Key};
 use monomacro_core::model::Asset;
+use monomacro_core::modules::{Area, Call, Reply};
+use monomacro_core::picture::{check_size, Picture};
+use monomacro_modules::Modules;
 use parking_lot::Mutex;
 use std::hash::{BuildHasher, Hasher};
 use std::sync::{mpsc, Arc};
@@ -44,6 +48,7 @@ pub struct WindowsHost<O: Output> {
     pub output: O,
     /// `None` for live runs.
     dry: Option<SimulatedCursor>,
+    modules: Modules,
     started: Instant,
     sleeper: Sleeper,
     last_wait: Instant,
@@ -56,7 +61,7 @@ pub struct WindowsHost<O: Output> {
 
 impl<O: Output> WindowsHost<O> {
     /// Has to be created on the thread that runs the macro.
-    pub fn new(control: Arc<Control>, debugger: Arc<Debugger>, output: O, dry: Option<SimulatedCursor>) -> Self {
+    pub fn new(control: Arc<Control>, debugger: Arc<Debugger>, output: O, modules: Modules, dry: Option<SimulatedCursor>) -> Self {
         let now = Instant::now();
         let mut seed = std::hash::RandomState::new().build_hasher();
         seed.write_u32(std::process::id());
@@ -67,6 +72,7 @@ impl<O: Output> WindowsHost<O> {
             debugger,
             output,
             dry,
+            modules,
             started: now,
             last_wait: now,
             budget: (INPUT_BURST, now),
@@ -143,6 +149,39 @@ impl<O: Output> WindowsHost<O> {
             }
             std::thread::sleep(Duration::from_millis(100));
         }
+    }
+
+    /// The only place that takes pictures of the screen, when a capture step runs.
+    fn capture(&mut self, area: Area) -> Result<Reply, Fault> {
+        let mut missing_since: Option<Instant> = None;
+        let place = loop {
+            if let Some(place) = screen::locate(area) {
+                break place;
+            }
+            if missing_since.get_or_insert_with(Instant::now).elapsed() > MONITOR_PATIENCE {
+                return Err(match area {
+                    Area::Full => "No monitor is connected.".into(),
+                    Area::Monitor(number) => format!("Monitor {number} does not exist. {} connected.", screen::monitors().len()),
+                    Area::Region { .. } => "The region is outside the screen.".into(),
+                }
+                .into());
+            }
+            self.sleep(Duration::from_millis(100))?;
+        };
+        if self.dry.is_some() {
+            // Later steps get an empty picture of the same size.
+            let (width, height) = (place.2 as u32, place.3 as u32);
+            check_size(width, height)?;
+            let blank = Picture::new(width, height, vec![0; width as usize * height as usize * 4])?;
+            return Ok(Reply::new(format!("Dry run: skipped capturing {}", blank.size())).with("result", Value::Image(Some(blank))));
+        }
+        let picture = self.insist("The screen", || match screen::capture(place) {
+            Ok(picture) => Ok(Ok(picture)),
+            Err(CaptureError::Blocked(code)) => Err(Blocked(code)),
+            Err(CaptureError::Failed(message)) => Ok(Err(message)),
+        })??;
+        self.last_wait = Instant::now();
+        Ok(Reply::new(format!("Captured {}", picture.size())).with("result", Value::Image(Some(picture))))
     }
 
     fn copy(&mut self, attempt: impl Fn() -> Result<(), CopyError>) -> Result<(), Fault> {
@@ -335,6 +374,14 @@ impl<O: Output> Host for WindowsHost<O> {
         }
         let image = shell::decode_image(asset)?;
         self.copy(|| shell::copy_image(&image))
+    }
+
+    fn module(&mut self, step: &Arc<str>, call: &Call, images: &[Arc<Picture>]) -> Result<Reply, Fault> {
+        if let Call::Capture { area } = call {
+            return self.capture(*area);
+        }
+        let (output, started) = (&mut self.output, self.started);
+        self.modules.run(call, images, &mut |level, message| output.log(level, Some(step), message, started.elapsed()))
     }
 
     fn node(&mut self, id: &Arc<str>, enter: bool) {

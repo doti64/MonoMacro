@@ -1,7 +1,7 @@
 /**
  * Small, safe expression language for variables: numbers, "text", true/false,
  * + - * / %, comparisons, and / or / not, parentheses and a few functions.
- * Expressions are parsed into a tree and interpreted; no code is generated.
+ * The editor only checks them. The engine calculates them, see crates/core/src/expr.rs.
  */
 import type { Value } from './types';
 
@@ -10,11 +10,6 @@ export class ExpressionError extends Error {
     super(message);
     this.name = 'ExpressionError';
   }
-}
-
-export interface ExpressionEnv {
-  get(name: string): Value | undefined;
-  rng(): number;
 }
 
 type Expr =
@@ -35,59 +30,41 @@ export const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const WORDS = new Set(['true', 'false', 'and', 'or', 'not']);
 const MAX_LENGTH = 1000;
 const MAX_DEPTH = 500;
-const MAX_TEXT = 100_000;
-
-export function toNumeric(v: Value): number {
-  if (typeof v === 'boolean') return v ? 1 : 0;
-  const n = typeof v === 'number' ? v : v.trim() === '' ? NaN : Number(v);
-  if (!Number.isFinite(n)) throw new ExpressionError(`${JSON.stringify(v)} is not a number.`);
-  return n;
-}
-
-export function truthy(v: Value): boolean {
-  if (typeof v === 'string') return v !== '' && v !== 'false';
-  return v !== false && v !== 0;
-}
 
 interface Fn {
   min: number;
   max: number;
   usage: string;
-  run(args: Value[], env: ExpressionEnv): Value;
 }
 
 const FUNCTIONS = new Map<string, Fn>([
-  ['min', { min: 1, max: 20, usage: 'min(a, b)', run: (a) => Math.min(...a.map(toNumeric)) }],
-  ['max', { min: 1, max: 20, usage: 'max(a, b)', run: (a) => Math.max(...a.map(toNumeric)) }],
-  ['round', { min: 1, max: 1, usage: 'round(x)', run: (a) => Math.round(toNumeric(a[0])) }],
-  ['floor', { min: 1, max: 1, usage: 'floor(x)', run: (a) => Math.floor(toNumeric(a[0])) }],
-  ['ceil', { min: 1, max: 1, usage: 'ceil(x)', run: (a) => Math.ceil(toNumeric(a[0])) }],
-  ['abs', { min: 1, max: 1, usage: 'abs(x)', run: (a) => Math.abs(toNumeric(a[0])) }],
-  [
-    'random',
-    {
-      min: 2,
-      max: 2,
-      usage: 'random(from, to)',
-      run: (a, env) => {
-        const lo = Math.ceil(Math.min(toNumeric(a[0]), toNumeric(a[1])));
-        const hi = Math.floor(Math.max(toNumeric(a[0]), toNumeric(a[1])));
-        return Math.min(hi, lo + Math.floor(env.rng() * (hi - lo + 1)));
-      }
-    }
-  ],
-  ['length', { min: 1, max: 1, usage: 'length(text)', run: (a) => String(a[0]).length }],
-  ['contains', { min: 2, max: 2, usage: 'contains(text, part)', run: (a) => String(a[0]).includes(String(a[1])) }],
-  ['number', { min: 1, max: 1, usage: 'number(x)', run: (a) => toNumeric(a[0]) }],
-  ['text', { min: 1, max: 1, usage: 'text(x)', run: (a) => String(a[0]) }]
+  ['min', { min: 1, max: 20, usage: 'min(a, b)' }],
+  ['max', { min: 1, max: 20, usage: 'max(a, b)' }],
+  ['round', { min: 1, max: 1, usage: 'round(x)' }],
+  ['floor', { min: 1, max: 1, usage: 'floor(x)' }],
+  ['ceil', { min: 1, max: 1, usage: 'ceil(x)' }],
+  ['abs', { min: 1, max: 1, usage: 'abs(x)' }],
+  ['random', { min: 2, max: 2, usage: 'random(from, to)' }],
+  ['length', { min: 1, max: 1, usage: 'length(text)' }],
+  ['contains', { min: 2, max: 2, usage: 'contains(text, part)' }],
+  ['number', { min: 1, max: 1, usage: 'number(x)' }],
+  ['text', { min: 1, max: 1, usage: 'text(x)' }],
+  ['json', { min: 1, max: 2, usage: 'json(text, "path")' }],
+  ['json_count', { min: 1, max: 2, usage: 'json_count(text, "path")' }],
+  ['is_json', { min: 1, max: 1, usage: 'is_json(text)' }],
+  ['quote', { min: 1, max: 1, usage: 'quote(text)' }],
+  ['encode', { min: 1, max: 1, usage: 'encode(text)' }]
 ]);
+
+/** Names of the first functions. Macros may already have variables named like the newer ones, which works: only `name(` is a call. */
+const RESERVED = new Set([...FUNCTIONS.keys()].slice(0, 11));
 
 export const FUNCTION_USAGE = [...FUNCTIONS.values()].map((f) => f.usage);
 
 /** Why a name cannot be used for a variable, or null. */
 export function variableNameError(name: string): string | null {
   if (!IDENTIFIER.test(name)) return 'Use letters, digits and _ only, and do not start with a digit.';
-  if (WORDS.has(name) || FUNCTIONS.has(name)) return `"${name}" is a reserved word.`;
+  if (WORDS.has(name) || RESERVED.has(name)) return `"${name}" is a reserved word.`;
   if (name.length > 40) return 'Use at most 40 characters.';
   return null;
 }
@@ -230,71 +207,6 @@ export function parseExpression(src: string): Expr {
     cache.set(src, expr);
   }
   return expr;
-}
-
-function same(a: Value, b: Value): boolean {
-  return typeof a === typeof b ? a === b : String(a) === String(b);
-}
-
-function run(e: Expr, env: ExpressionEnv): Value {
-  switch (e.t) {
-    case 'value':
-      return e.v;
-    case 'var': {
-      const v = env.get(e.name);
-      if (v === undefined) throw new ExpressionError(unknownVariable(e.name));
-      return v;
-    }
-    case 'unary':
-      return e.op === '!' ? !truthy(run(e.a, env)) : -toNumeric(run(e.a, env));
-    case 'call':
-      return (FUNCTIONS.get(e.name) as Fn).run(
-        e.args.map((a) => run(a, env)),
-        env
-      );
-    case 'binary': {
-      const a = run(e.a, env);
-      if (e.op === '&&') return truthy(a) && truthy(run(e.b, env));
-      if (e.op === '||') return truthy(a) || truthy(run(e.b, env));
-      const b = run(e.b, env);
-      switch (e.op) {
-        case '==':
-          return same(a, b);
-        case '!=':
-          return !same(a, b);
-        case '+': {
-          if (typeof a !== 'string' && typeof b !== 'string') return toNumeric(a) + toNumeric(b);
-          const text = String(a) + String(b);
-          if (text.length > MAX_TEXT) throw new ExpressionError('The text is too long.');
-          return text;
-        }
-      }
-      if (typeof a === 'string' && typeof b === 'string' && '<=>='.includes(e.op)) {
-        return e.op === '<' ? a < b : e.op === '<=' ? a <= b : e.op === '>' ? a > b : a >= b;
-      }
-      const x = toNumeric(a);
-      const y = toNumeric(b);
-      if ((e.op === '/' || e.op === '%') && y === 0) throw new ExpressionError('Division by zero.');
-      switch (e.op) {
-        case '-':
-          return x - y;
-        case '*':
-          return x * y;
-        case '/':
-          return x / y;
-        case '%':
-          return x % y;
-        case '<':
-          return x < y;
-        case '<=':
-          return x <= y;
-        case '>':
-          return x > y;
-        default:
-          return x >= y;
-      }
-    }
-  }
 }
 
 function unknownVariable(name: string): string {

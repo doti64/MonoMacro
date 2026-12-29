@@ -111,7 +111,8 @@ fn host(control: &Arc<Control>) -> (WindowsHost<Log>, Arc<Mutex<Vec<String>>>) {
     let debugger = Debugger::new(control.clone(), vec![], false, Box::new(|_| {}), Box::new(|| {}));
     let log = Log::default();
     let lines = log.0.clone();
-    (WindowsHost::new(control.clone(), Arc::new(debugger), log, None), lines)
+    let modules = monomacro_modules::Modules::new(control, Default::default(), std::path::Path::new("C:\\none"), Box::new(|_| Err("none".into())), false);
+    (WindowsHost::new(control.clone(), Arc::new(debugger), log, modules, None), lines)
 }
 
 #[test]

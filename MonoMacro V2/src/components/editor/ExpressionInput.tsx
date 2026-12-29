@@ -2,6 +2,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { FUNCTION_USAGE, expressionError } from '@core/expressions';
 import { addVariable, getScript, variableError, variablesInScope, type ScopedVariable } from '@core/project';
+import type { ValueType } from '@core/types';
 import { useAppStore } from '../../stores/appStore';
 import { useEditorStore } from '../../stores/editorStore';
 import { cx } from '../../utils/format';
@@ -96,8 +97,10 @@ const SCOPE_LABELS: Array<[ScopedVariable['scope'], string]> = [
   ['shared', 'Shared variables']
 ];
 
-export function VariableSelect({ value, label, none, onChange }: { value: string; label: string; none: string; onChange: (name: string) => void }) {
-  const scope = useScope();
+const START = { number: 'the number 0', text: 'an empty text', boolean: 'false', image: 'an empty image' };
+
+export function VariableSelect({ value, label, none, newType = 'number', only, onChange }: { value: string; label: string; none: string; newType?: ValueType; /** Which variables to offer; default: all. */ only?: 'images' | 'values'; onChange: (name: string) => void }) {
+  const scope = useScope().filter((v) => !only || v.def.name === value || (v.def.type === 'image') === (only === 'images'));
   const missing = value !== '' && !scope.some((v) => v.def.name === value);
 
   const create = (): void => {
@@ -105,14 +108,14 @@ export function VariableSelect({ value, label, none, onChange }: { value: string
     if (!doc) return;
     useAppStore.getState().setPrompt({
       title: 'New local variable',
-      message: 'It exists while this script runs and starts as the number 0. Change its type and starting value in the script settings.',
+      message: `It exists while this script runs and starts as ${START[newType]}. Change its type and starting value in the script settings.`,
       label: 'Name',
       placeholder: 'e.g. count',
       confirmLabel: 'Create variable',
       maxLength: 40,
       validate: (name) => variableError(useEditorStore.getState().doc ?? doc, scriptId, name.trim()),
       onSubmit: (name) => {
-        useEditorStore.getState().mutateDoc((m) => addVariable(m, scriptId, 'variables', { name: name.trim() }).macro);
+        useEditorStore.getState().mutateDoc((m) => addVariable(m, scriptId, 'variables', { name: name.trim(), type: newType }).macro);
         onChange(name.trim());
       }
     });

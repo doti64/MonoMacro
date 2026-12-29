@@ -1,4 +1,5 @@
 import type { ActionDefinition, PortDef } from '../types';
+import { maskWebhooks } from '../util';
 
 /**
  * Modular action registry.
@@ -24,7 +25,8 @@ export function registerAction(def: ActionDefinition): void {
   if (registry.has(def.type)) {
     throw new Error(`Action type "${def.type}" is already registered.`);
   }
-  registry.set(def.type, def);
+  // Cards and lists show the summary, so it must not reveal webhook addresses.
+  registry.set(def.type, { ...def, summary: (params) => maskWebhooks(def.summary(params)) });
 }
 
 export function registerActions(defs: ActionDefinition[]): void {

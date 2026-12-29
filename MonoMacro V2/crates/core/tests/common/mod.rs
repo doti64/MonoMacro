@@ -8,6 +8,8 @@ use monomacro_core::engine::{Engine, Fault, Host, RunResult, STACK_SIZE};
 use monomacro_core::io;
 use monomacro_core::keys::Key;
 use monomacro_core::model::{Asset, Macro};
+use monomacro_core::modules::{Call, Reply};
+use monomacro_core::picture::Picture;
 use monomacro_core::program::Program;
 use serde_json::{json, Value as Json};
 use std::sync::Arc;
@@ -28,6 +30,8 @@ pub struct VirtualHost {
     pub stop_after: usize,
     /// Fails every operation that starts with this text.
     pub fail_on: Option<&'static str>,
+    /// Results of the module steps.
+    pub replies: Vec<Reply>,
 }
 
 impl Default for VirtualHost {
@@ -43,6 +47,7 @@ impl Default for VirtualHost {
             pixel: Box::new(|_, _| [0; 3]),
             stop_after: 0,
             fail_on: None,
+            replies: vec![],
         }
     }
 }
@@ -109,6 +114,11 @@ impl Host for VirtualHost {
     }
     fn copy_image(&mut self, asset: &Asset) -> Result<(), Fault> {
         self.op(format!("clipboard image {}", asset.name))
+    }
+    fn module(&mut self, _: &Arc<str>, call: &Call, images: &[Arc<Picture>]) -> Result<Reply, Fault> {
+        let shown: Vec<String> = images.iter().map(|i| format!(" [{} {}]", i.size(), i.rgba[0])).collect();
+        self.op(format!("{call:?}{}", shown.concat()))?;
+        Ok(if self.replies.is_empty() { Reply::default() } else { self.replies.remove(0) })
     }
     fn node(&mut self, id: &Arc<str>, enter: bool) {
         self.events.push(json!([if enter { "enter" } else { "exit" }, id]));

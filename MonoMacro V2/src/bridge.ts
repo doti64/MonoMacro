@@ -169,10 +169,16 @@ const api: MonoMacroApi = {
     get: () => inOrder('settings_get'),
     update: (patch) => inOrder('settings_update', { patch })
   },
+  webhooks: {
+    list: () => call('webhooks_list'),
+    save: (name, address) => inOrder('webhooks_save', { name, address }),
+    remove: (id) => inOrder('webhooks_remove', { id })
+  },
   files: {
     importMacros: () => call('files_import'),
     exportMacros: (macros) => call('files_export', { macros }),
-    saveLog: (name, text) => call('files_save_log', { name, text })
+    saveLog: (name, text) => call('files_save_log', { name, text }),
+    pickFolder: () => call('files_pick_folder')
   },
   run: {
     start: (request) => call('run_start', { request }),
