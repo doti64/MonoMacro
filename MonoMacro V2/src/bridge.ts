@@ -180,6 +180,9 @@ const api: MonoMacroApi = {
     saveLog: (name, text) => call('files_save_log', { name, text }),
     pickFolder: () => call('files_pick_folder')
   },
+  screen: {
+    select: (image) => call('screen_select', { image })
+  },
   run: {
     start: (request) => call('run_start', { request }),
     stop: () => call('run_stop'),

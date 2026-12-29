@@ -1,4 +1,5 @@
-import type { ParamField, Params } from '../types';
+import type { CapturedArea } from '@shared/api';
+import type { ActionInstance, ParamField, Params } from '../types';
 import { num, str } from './helpers';
 import { moduleAction, output, required } from './modules';
 import { shortPath } from './files';
@@ -25,6 +26,28 @@ function saveProblem(p: Params): string | null {
   const ending = /\.([^.\\/]*)$/.exec(str(p, 'path', '').trim())?.[1].toLowerCase() ?? '';
   const format = p.format === 'auto' ? (ending === 'jpg' ? 'jpeg' : ending) : String(p.format);
   return IMAGE_FORMATS.includes(format) ? null : 'Choose a format, or end the name with .png, .jpg, .webp or .bmp.';
+}
+
+const BOX = ['x', 'y', 'width', 'height'];
+
+/**
+ * What a box drawn on the screen means for a step with a region: `null` for screen
+ * coordinates, the captured area if it is a part of that image, or undefined if
+ * nobody can tell where on the screen the image comes from.
+ */
+export function boxOrigin(action: ActionInstance, steps: ActionInstance[]): CapturedArea | null | undefined {
+  if (action.params.area !== 'region' || action.bindings?.area !== undefined) return undefined;
+  if (action.type === 'screen.capture') return null;
+  if (action.type !== 'vision.add' && action.type !== 'vision.detect') return undefined;
+  const name = imageNames(action.params, 'image')[0];
+  const sources = steps.filter((s) => name && Object.values(s.params).includes(name));
+  const [source] = sources;
+  if (sources.length !== 1 || source.type !== 'screen.capture' || source.params.result !== name) return undefined;
+  if (['area', 'monitor', ...BOX].some((key) => source.bindings?.[key] !== undefined)) return undefined;
+  const p = source.params;
+  if (p.area === 'monitor') return { area: 'monitor', monitor: whole(p, 'monitor') };
+  if (p.area === 'region') return { area: 'region', x: whole(p, 'x'), y: whole(p, 'y'), width: whole(p, 'width'), height: whole(p, 'height') };
+  return { area: 'full' };
 }
 
 export const screenActions = [

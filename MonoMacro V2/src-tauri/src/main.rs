@@ -80,6 +80,7 @@ fn main() {
             commands::files_export,
             commands::files_save_log,
             commands::files_pick_folder,
+            commands::screen_select,
             commands::run_start,
             commands::run_stop,
             commands::run_debug,

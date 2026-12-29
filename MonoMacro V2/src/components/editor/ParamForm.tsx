@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
-import { Keyboard } from 'lucide-react';
+import { Fragment, useEffect, useState } from 'react';
+import { Keyboard, SquareDashedMousePointer } from 'lucide-react';
 import { comboFromDomEvent, normalizeCombo, parseCombo } from '@core/keys';
 import type { ActionDefinition, ActionInstance, MacroAsset, ParamField, Params } from '@core/types';
-import { imageNames } from '@core/actions/screen';
+import { boxOrigin, imageNames } from '@core/actions/screen';
 import { normalizeHexColor } from '@core/conditions';
 import { bindingFor, setBinding } from '@core/project';
-import { useAppStore } from '../../stores/appStore';
+import { toast, useAppStore } from '../../stores/appStore';
 import { useEditorStore } from '../../stores/editorStore';
 import { cx } from '../../utils/format';
 import { NumberInput } from '../common/NumberInput';
@@ -435,6 +435,45 @@ function ParamFieldView({ field, action }: FieldProps) {
   }
 }
 
+const NO_STEPS: ActionInstance[] = [];
+
+/** Fills in position and size from a box that the user draws on the screen. */
+function SelectOnScreen({ action }: { action: ActionInstance }) {
+  const steps = useEditorStore((s) => s.macro?.actions ?? NO_STEPS);
+  const [busy, setBusy] = useState(false);
+  const origin = boxOrigin(action, steps);
+  if (origin === undefined) return null;
+
+  const select = async (): Promise<void> => {
+    setBusy(true);
+    try {
+      const box = await window.monomacro.screen.select(origin);
+      if (!box) return;
+      useEditorStore.getState().mutate((m) => {
+        // The drawn values also replace expressions.
+        const fixed = Object.keys(box).reduce((next, key) => setBinding(next, action.id, key, null), m);
+        return { ...fixed, actions: fixed.actions.map((a) => (a.id === action.id ? { ...a, params: { ...a.params, ...box } } : a)) };
+      });
+    } catch (err) {
+      toast('error', 'Could not select on screen', err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="param-field">
+      <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void select()}>
+        <SquareDashedMousePointer size={13} />
+        Select on screen
+      </button>
+      <div className="field-help">
+        {origin ? 'Drag a box around it where the image is captured. This window moves out of the way.' : 'Drag a box to fill in the values below. This window moves out of the way.'}
+      </div>
+    </div>
+  );
+}
+
 export function ParamForm({ def, action }: { def: ActionDefinition; action: ActionInstance }) {
   const params: Params = action.params;
   const fields = def.params.filter((f) => !f.showIf || f.showIf(params));
@@ -444,7 +483,10 @@ export function ParamForm({ def, action }: { def: ActionDefinition; action: Acti
   return (
     <div className="param-list">
       {fields.map((f) => (
-        <ParamFieldView key={f.key} field={f} action={action} />
+        <Fragment key={f.key}>
+          {f.key === 'x' && <SelectOnScreen action={action} />}
+          <ParamFieldView field={f} action={action} />
+        </Fragment>
       ))}
     </div>
   );

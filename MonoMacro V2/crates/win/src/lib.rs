@@ -1,6 +1,7 @@
 //! Everything MonoMacro asks of Windows, through the Win32 API directly.
 //!
 //! * [`input`] / [`screen`]: mouse, keyboard, cursor and pixels
+//! * [`select`]: letting the user draw a box on the screen
 //! * [`time`]: precise waits that end at once when a run is stopped
 //! * [`hooks`]: listening to input while recording
 //! * [`hotkeys`]: global shortcuts
@@ -15,6 +16,7 @@ pub mod hotkeys;
 pub mod input;
 pub mod power;
 pub mod screen;
+pub mod select;
 pub mod shell;
 pub mod time;
 

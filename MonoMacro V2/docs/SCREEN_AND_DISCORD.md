@@ -20,6 +20,10 @@ in the background.
 
 - Regions use the coordinates of the mouse steps. Parts that no monitor shows are
   black. The mouse pointer is not included.
+- "Select on screen" in the editor fills in a region from a box drawn on the dimmed
+  screen. It takes no picture. For the recognition steps the box counts from the
+  corner of the image, so the button only appears if exactly one "Capture screen" step
+  with fixed values stores that image and no other step sets or changes it.
 - Monitor 1 is the main monitor, the others follow from left to right.
 - While the lock screen or an administrator prompt covers the desktop, the step waits.
   It waits up to five seconds for a monitor that is missing.

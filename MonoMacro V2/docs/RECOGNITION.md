@@ -34,6 +34,9 @@ Positions count from the top left corner of the image, also when only a part of 
 searched. If the image is a captured region, enter the left and top of that region
 under "Add to X" and "Add to Y". The results then fit the mouse steps.
 
+The button "Select on screen" fills in a part of a captured image, see
+[SCREEN_AND_DISCORD.md](SCREEN_AND_DISCORD.md#capturing).
+
 A smaller search area is faster and gives fewer wrong results.
 
 ## Better models

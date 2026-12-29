@@ -6,9 +6,11 @@ use crate::window;
 use monomacro_modules::Webhook;
 use monomacro_core::io;
 use monomacro_core::model::{Folder, Macro};
+use monomacro_core::modules::Area;
 use monomacro_core::store::{atomic_write, Recovery, Settings};
 use monomacro_core::templates::NewMacro;
-use serde::Serialize;
+use monomacro_win::{screen, select};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value as Json};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -256,6 +258,46 @@ pub fn files_save_log(app: AppHandle, window: WebviewWindow, name: String, text:
         Some(path) => write_one(path, Ok(text)),
         None => Exported::nothing(None),
     }
+}
+
+/* ---- Screen ---- */
+
+/// An image that a macro captures, as in the settings of the step.
+#[derive(Deserialize)]
+#[serde(tag = "area", rename_all = "lowercase")]
+pub enum Captured {
+    Full,
+    Monitor { monitor: u32 },
+    Region { x: i32, y: i32, width: i32, height: i32 },
+}
+
+/// The user draws a box while the window is out of the way. It counts from the
+/// corner of `image`, or in the coordinates of the mouse steps. `None` if cancelled.
+#[tauri::command(async)]
+pub fn screen_select(app: App, handle: AppHandle, window: WebviewWindow, image: Option<Captured>) -> Result<Option<Json>, String> {
+    if app.active_run().is_some() || app.record_state()["active"] == true {
+        return Err("Stop the running macro or recording first.".into());
+    }
+    let image = match image {
+        None => None,
+        Some(image) => {
+            let area = match image {
+                Captured::Full => Area::Full,
+                Captured::Monitor { monitor } => Area::Monitor(monitor.max(1)),
+                Captured::Region { x, y, width, height } => Area::Region { x, y, width, height },
+            };
+            Some(screen::locate(area).ok_or("The captured area is outside the screen.")?)
+        }
+    };
+    let own = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+    let result = select::select(move || select::step_aside(own));
+    window::focus(&handle);
+    let Some(mut place) = result? else { return Ok(None) };
+    if let Some(image) = image {
+        place = select::inside(place, image).ok_or("The box is outside the captured image.")?;
+    }
+    let (x, y, width, height) = place;
+    Ok(Some(json!({ "x": x, "y": y, "width": width, "height": height })))
 }
 
 /* ---- Runs and recording ---- */

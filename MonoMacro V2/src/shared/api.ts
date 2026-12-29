@@ -33,6 +33,16 @@ export interface WebhookInfo {
   name: string;
 }
 
+export interface ScreenBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** What a "Capture screen" step takes a picture of. */
+export type CapturedArea = { area: 'full' } | { area: 'monitor'; monitor: number } | ({ area: 'region' } & ScreenBox);
+
 export type FolderAccess = 'read' | 'write' | 'full';
 
 export interface FolderGrant {
@@ -231,6 +241,13 @@ export interface MonoMacroApi {
     saveLog(suggestedName: string, text: string): Promise<ExportResult>;
     /** Asks for a folder. null if the dialog was cancelled. */
     pickFolder(): Promise<string | null>;
+  };
+  screen: {
+    /**
+     * Lets the user draw a box on the dimmed screen. It counts from the corner of
+     * `image`, or in the coordinates of mouse steps. null if cancelled.
+     */
+    select(image: CapturedArea | null): Promise<ScreenBox | null>;
   };
   run: {
     start(req: RunRequest): Promise<RunStartResult>;
