@@ -3102,6 +3102,43 @@ button.log-node:hover {
   overflow-y: auto;
 }
 
+.tag-menu {
+  max-height: 232px;
+  overflow-y: auto;
+}
+
+.tag-menu .menu-item {
+  gap: 12px;
+}
+
+.tag-menu .menu-item.active {
+  background: var(--accent-soft);
+}
+
+.tag-kind {
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag-kind-variable {
+  color: var(--accent);
+}
+
+.tag-kind-function {
+  color: var(--muted);
+}
+
+.tag-menu .menu-item-hint {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .tag-preview {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

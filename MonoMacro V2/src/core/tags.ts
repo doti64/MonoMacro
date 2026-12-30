@@ -3,7 +3,7 @@
  * Whatever is no valid tag stays as it is, because texts can contain `${…}` of
  * their own. The engine fills them in, see crates/core/src/tags.rs.
  */
-import { ExpressionError, MAX_LENGTH, expressionError, literalExpression, renameInExpression } from './expressions';
+import { ExpressionError, FUNCTION_USAGE, MAX_LENGTH, expressionError, literalExpression, renameInExpression } from './expressions';
 import type { ActionInstance, ActionDefinition, ParamField } from './types';
 
 export type TextPart = { text: string } | { tag: string };
@@ -147,3 +147,79 @@ export const TAGS: TagInfo[] = [
   { name: 'Script', about: 'Name of the script this step is in', example: () => 'Main' },
   { name: 'Repeat', about: 'Which repeat of the macro this is, starting with 1', example: () => '1' }
 ];
+
+/* ---- Suggestions while typing ---- */
+
+export interface TagSuggestion {
+  name: string;
+  kind: 'variable' | 'tag' | 'function';
+  /** For functions: how to use it. */
+  about: string;
+}
+
+export interface TagCompletion {
+  /** The typed part of the name, which the suggestion replaces. */
+  from: number;
+  to: number;
+  /** Inside the brackets of a function, where the tag cannot end yet. */
+  nested: boolean;
+  /** The tag already has its `}`. */
+  closed: boolean;
+  suggestions: TagSuggestion[];
+}
+
+/** What could be meant at the cursor, or null if it is not at a name in a tag. */
+export function completeTag(text: string, cursor: number, variables: readonly TagSuggestion[], known: ReadonlySet<string>): TagCompletion | null {
+  const start = cursor < 2 ? -1 : text.lastIndexOf('${', cursor - 2);
+  if (start < 0 || cursor - start > MAX_LENGTH) return null;
+  let depth = 0;
+  for (let i = start + 2; i < cursor; i += 1) {
+    const ch = text[i];
+    if (ch === '}' || ch === '\n') return null;
+    if (ch === '(') depth += 1;
+    if (ch === ')') depth -= 1;
+    if (ch !== '"' && ch !== "'") continue;
+    i += 1;
+    while (i < cursor && text[i] !== ch) i += text[i] === '\\' ? 2 : 1;
+    if (i >= cursor) return null;
+  }
+  const word = /[A-Za-z_]?\w*$/.exec(text.slice(start + 2, cursor))![0];
+  const before = text.slice(start + 2, cursor - word.length);
+  // A name can only follow an operator. This also keeps quiet in texts that contain `${` by chance.
+  if (/^\d/.test(word) || !/(^|[-+*/%<>=!(,]|\b(and|or|not))\s*$/.test(before)) return null;
+
+  const tail = /^\w*/.exec(text.slice(cursor))![0].length;
+  const end = endOfTag(text, cursor + tail);
+  const rest = end < 0 ? '' : text.slice(cursor + tail, end);
+  const closed = end >= 0 && !/\$\{|\n/.test(rest) && (/^\s*($|\()/.test(rest) || expressionError(`${before}Time${rest}`, known) === null);
+
+  const typed = word.toLowerCase();
+  const all: TagSuggestion[] = [
+    ...variables,
+    ...TAGS.filter((t) => !known.has(t.name)).map((t): TagSuggestion => ({ name: t.name, kind: 'tag', about: t.about })),
+    ...FUNCTION_USAGE.map((usage): TagSuggestion => ({ name: usage.slice(0, usage.indexOf('(')), kind: 'function', about: usage }))
+  ];
+  const begins = (s: TagSuggestion): boolean => s.name.toLowerCase().startsWith(typed);
+  // Also finds the later words of a name, such as Time in StartTime
+  const inside = ({ name }: TagSuggestion): boolean => [...name.matchAll(/[A-Z]|(?<=_)./g)].some((m) => name.toLowerCase().startsWith(typed, m.index));
+  const suggestions = [...all.filter(begins), ...(typed.length > 1 ? all.filter((s) => !begins(s) && inside(s)) : [])];
+  const done = closed && tail === 0 && suggestions.length === 1 && suggestions[0].name === word;
+  if (suggestions.length === 0 || done) return null;
+  return { from: cursor - word.length, to: closed ? cursor + tail : cursor, nested: depth > 0, closed, suggestions };
+}
+
+/** Fills in a suggestion. Also ends the tag if that is still missing. */
+export function applySuggestion(text: string, at: TagCompletion, { name, kind, about }: TagSuggestion): { text: string; cursor: number } {
+  const rest = text.slice(at.to);
+  const end = at.closed || at.nested ? '' : '}';
+  const inserted = at.from + name.length;
+  if (kind === 'function') {
+    const brackets = rest.startsWith('(') ? '' : '()';
+    const value = text.slice(0, at.from) + name + brackets + end + rest;
+    // Between the brackets, unless nothing belongs there
+    if (!about.endsWith('()')) return { text: value, cursor: inserted + 1 };
+    return { text: value, cursor: inserted + 2 + (end || (!at.nested && value[inserted + 2] === '}') ? 1 : 0) };
+  }
+  const value = text.slice(0, at.from) + name + end + rest;
+  return { text: value, cursor: inserted + (!at.nested && value[inserted] === '}' ? 1 : 0) };
+}

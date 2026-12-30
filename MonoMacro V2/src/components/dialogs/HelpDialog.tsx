@@ -105,7 +105,7 @@ export function HelpDialog() {
               Click <code>f(x)</code> next to a setting to calculate it, e.g. <code>x + 10</code> or <code>"Round " + count</code>. Text goes in quotes.
             </li>
             <li>
-              Texts can contain tags: <code>{'Started at ${Time}'}</code> becomes “Started at 3:46 PM”. Click <code>{'${ }'}</code> next to a text to insert one. Variables and calculations work too, e.g. <code>{'${count + 1}'}</code>.
+              Texts can contain tags: <code>{'Started at ${Time}'}</code> becomes “Started at 3:46 PM”. Click <code>{'${ }'}</code> next to a text to insert one, or type <code>{'${'}</code> and pick a suggestion with the arrow keys and Enter. Variables and calculations work too, e.g. <code>{'${count + 1}'}</code>.
             </li>
             <li>Scripts cannot call themselves, directly or through others.</li>
           </ul>

@@ -7,6 +7,10 @@ A text can contain tags, which are filled in when the step runs:
 fields: messages, text to type, paths, addresses, file contents, log messages. The
 button `${ }` next to a field lists them and shows a preview.
 
+The editor suggests variables, tags and functions as soon as you type `${`. Choose with the
+arrow keys and press Enter or Tab, or click one. The closing `}` is added for you. Esc hides
+the list.
+
 | Tag | Example |
 | --- | --- |
 | `${Time}`, `${Time24}` | 3:46 PM, 15:46 |

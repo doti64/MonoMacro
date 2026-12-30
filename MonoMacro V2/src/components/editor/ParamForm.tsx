@@ -14,6 +14,7 @@ import { NumberInput } from '../common/NumberInput';
 import { ConditionEditor } from './ConditionEditor';
 import { PickOnScreen } from './PickOnScreen';
 import { ExpressionInput, VariableSelect, useScope } from './ExpressionInput';
+import { useTagSuggestions } from './TagSuggestions';
 
 const NO_ASSETS: MacroAsset[] = [];
 
@@ -137,19 +138,45 @@ function TextField({ field, action }: FieldProps) {
   const [open, setOpen] = useState(false);
   const tags = takesTags(action.type, field);
 
-  const insert = (tag: string): void => {
+  const scope = useScope();
+  const macro = useEditorStore((s) => s.doc?.name ?? '');
+
+  const replace = (text: string, cursor: number): boolean => {
     const el = ref.current;
-    const from = el?.selectionStart ?? value.length;
-    const to = el?.selectionEnd ?? value.length;
-    if (maxLength !== undefined && value.length - (to - from) + tag.length > maxLength) {
+    if (maxLength !== undefined && text.length > maxLength) {
       toast('error', 'The text would be too long');
-      return;
+      return false;
     }
-    commit(field.key, value.slice(0, from) + tag + value.slice(to), document.activeElement !== el);
+    commit(field.key, text, document.activeElement !== el);
     window.requestAnimationFrame(() => {
       el?.focus();
-      el?.setSelectionRange(from + tag.length, from + tag.length);
+      el?.setSelectionRange(cursor, cursor);
     });
+    return true;
+  };
+  const suggest = useTagSuggestions({ field: ref, scope, macro, replace });
+  const insert = (tag: string): void => {
+    const from = ref.current?.selectionStart ?? value.length;
+    const to = ref.current?.selectionEnd ?? value.length;
+    suggest.close();
+    replace(value.slice(0, from) + tag + value.slice(to), from + tag.length);
+  };
+  const input = {
+    ref,
+    value,
+    maxLength,
+    placeholder,
+    spellCheck: false,
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      commit(field.key, e.target.value);
+      if (tags) suggest.update(e.target.value, e.target.selectionStart ?? e.target.value.length);
+    },
+    onFocus: beginGesture,
+    onBlur: () => {
+      suggest.close();
+      endGesture();
+    },
+    ...(tags && suggest.props)
   };
   const tools = tags && (
     <button type="button" className={cx('bind-toggle', open && 'is-on')} aria-expanded={open} aria-label={`Insert a tag into ${field.label}`} title="Insert the time, a variable or another value into this text" onClick={() => setOpen(!open)}>
@@ -161,36 +188,16 @@ function TextField({ field, action }: FieldProps) {
   if (field.type === 'textarea') {
     return (
       <FieldShell field={field} action={action} tools={tools}>
-        <textarea
-          ref={ref}
-          className="textarea"
-          rows={field.rows ?? 3}
-          value={value}
-          maxLength={maxLength}
-          placeholder={placeholder}
-          spellCheck={false}
-          onChange={(e) => commit(field.key, e.target.value)}
-          onFocus={beginGesture}
-          onBlur={endGesture}
-        />
+        <textarea {...input} className="textarea" rows={field.rows ?? 3} />
+        {suggest.menu}
         {help}
       </FieldShell>
     );
   }
   return (
     <FieldShell field={field} action={action} tools={tools}>
-      <input
-        ref={ref}
-        className="input"
-        type="text"
-        value={value}
-        maxLength={maxLength}
-        placeholder={placeholder}
-        spellCheck={false}
-        onChange={(e) => commit(field.key, e.target.value)}
-        onFocus={beginGesture}
-        onBlur={endGesture}
-      />
+      <input {...input} className="input" type="text" />
+      {suggest.menu}
       {help}
     </FieldShell>
   );
