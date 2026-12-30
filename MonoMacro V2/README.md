@@ -4,6 +4,8 @@ Desktop automation for Windows: record, build, debug and run macros. The engine,
 input, recording and storage are written in Rust; the interface is a web page
 shown by [Tauri](https://tauri.app).
 
+How to use it: [docs/GUIDE.md](docs/GUIDE.md).
+
 ## Commands
 
 Needs [Rust](https://rustup.rs) and Node.js.
