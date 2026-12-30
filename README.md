@@ -46,5 +46,4 @@ Check the rules first.
 ## For developers
 
 MonoMacro is written in Rust, with an interface in React and [Tauri](https://tauri.app). How to
-build it and where things are: [MonoMacro V2/README.md](MonoMacro%20V2/README.md). The folder
-`MonoMacro` contains the old version 1.
+build it and where things are: [MonoMacro V2/README.md](MonoMacro%20V2/README.md).
