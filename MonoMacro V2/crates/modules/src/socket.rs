@@ -72,7 +72,7 @@ enum Command {
 pub struct Socket {
     commands: mpsc::Sender<Command>,
     shared: Arc<Shared>,
-    task: JoinHandle<()>,
+    task: tokio::sync::Mutex<JoinHandle<()>>,
 }
 
 fn explain(e: &Error) -> String {
@@ -145,7 +145,7 @@ impl Socket {
         let (commands, receiver) = mpsc::channel(1);
         let shared = Arc::new(Shared::default());
         let task = tokio::spawn(serve(stream, receiver, shared.clone()));
-        Ok(Socket { commands, shared, task })
+        Ok(Socket { commands, shared, task: task.into() })
     }
 
     fn lost(&self, name: &str) -> String {
@@ -174,10 +174,15 @@ impl Socket {
                 let mut inbox = self.shared.inbox.lock();
                 if let Some(text) = inbox.messages.pop_front() {
                     inbox.bytes -= text.len();
+                    // Several tasks may wait here, but news wakes only one of them.
+                    if !inbox.messages.is_empty() {
+                        self.shared.news.notify_one();
+                    }
                     return Ok((text, std::mem::take(&mut inbox.missed)));
                 }
                 if inbox.closed.is_some() {
                     drop(inbox);
+                    self.shared.news.notify_one();
                     return Err(self.lost(name));
                 }
             }
@@ -186,14 +191,17 @@ impl Socket {
         }
     }
 
-    pub async fn close(mut self) {
+    pub async fn close(&self) {
         let _ = self.commands.send(Command::Close).await;
-        let _ = timeout(CLOSE_PATIENCE + Duration::from_secs(1), &mut self.task).await;
+        let mut task = self.task.lock().await;
+        if !task.is_finished() {
+            let _ = timeout(CLOSE_PATIENCE + Duration::from_secs(1), &mut *task).await;
+        }
     }
 }
 
 impl Drop for Socket {
     fn drop(&mut self) {
-        self.task.abort();
+        self.task.get_mut().abort();
     }
 }

@@ -21,6 +21,8 @@ pub mod picture;
 pub mod program;
 pub mod recorder;
 pub mod store;
+pub mod tags;
+pub mod tasks;
 pub mod templates;
 pub mod util;
 pub mod validate;

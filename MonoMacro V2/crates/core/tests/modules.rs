@@ -9,7 +9,7 @@ use monomacro_core::io;
 use monomacro_core::model::{Macro, RunStatus};
 use monomacro_core::modules::Reply;
 use monomacro_core::picture::Picture;
-use monomacro_core::validate;
+use monomacro_core::{tags, validate};
 use serde_json::{json, Map, Value as Json};
 
 /// Written by tests/modules.test.ts.
@@ -53,6 +53,8 @@ fn definitions_match_the_editor() {
                         "images"
                     }
                     FieldKind::Webhook => "webhook",
+                    FieldKind::Task => "task",
+                    FieldKind::App => "app",
                     FieldKind::Color => "color",
                     _ => "other",
                 };
@@ -79,7 +81,7 @@ fn definitions_match_the_editor() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 30 * 10 + 52);
+    assert_eq!(checked, 43 * 10 + 94);
 }
 
 #[test]
@@ -97,6 +99,48 @@ fn functions_match_the_editor() {
         let src = case["src"].as_str().unwrap();
         assert_eq!(case["problem"], json!(expression_error(src, &known)), "{src}");
     }
+}
+
+#[test]
+fn tags_match_the_editor() {
+    let names: Vec<&str> = tags::TAGS.iter().map(|(name, _)| *name).collect();
+    assert_eq!(editor()["tags"], json!(names));
+    for case in editor()["texts"].as_array().unwrap() {
+        let parts = tags::split(case["text"].as_str().unwrap(), |name| matches!(name, "a" | "json")).into_iter().map(|part| match part {
+            tags::Part::Text(text) => json!({ "text": text }),
+            tags::Part::Tag(source, _) => json!({ "tag": source }),
+        });
+        assert_eq!(case["parts"], parts.collect::<Json>(), "{}", case["text"]);
+    }
+}
+
+#[test]
+fn texts_with_tags() {
+    let log = |message: &str| ("flow.log", json!({ "message": message }), json!({}));
+    let mut mac = chain(&[
+        ("flow.wait", json!({ "ms": 65_000 }), json!({})),
+        log("Started ${Macro} at ${StartTime}, now ${Time}, after ${Elapsed}"),
+        log("${n + 1} ${upper(t)} ${unknown}"),
+        // Is not run
+        ("flow.comment", json!({ "text": "${1/0}" }), json!({})),
+    ]);
+    mac.name = "Farm".into();
+    assert_eq!(validate::errors(&mac), []);
+    let mut host = VirtualHost::default();
+    let result = run(&mac, &mut host);
+    assert_eq!(result.error, None);
+    let logs = host.logs().join("\n");
+    assert!(logs.contains("Started Farm at 3:46 PM, now 3:47 PM, after 1m 5s"), "{logs}");
+    assert!(logs.contains(" ${unknown}"), "{logs}");
+
+    // Checked with the real value when the step runs, not with the text of the tag
+    let problems = |url: &str| validate::errors(&chain(&[("http.request", json!({ "url": url }), json!({}))])).len();
+    assert_eq!((problems("${t}"), problems("${unknown}"), problems("x")), (0, 1, 1));
+    let key = chain(&[("key.press", json!({ "key": "${t}" }), json!({}))]);
+    assert_eq!(validate::errors(&key).len(), 1);
+
+    let failed = run(&chain(&[log("${1/0}")]), &mut VirtualHost::default());
+    assert_eq!(failed.error.as_deref(), Some("Log message: Division by zero."));
 }
 
 /// Steps in a row with the variables `t` (text), `n` (number) and `e` (text).
@@ -174,7 +218,7 @@ fn unsuitable_and_missing_variables() {
 
 #[test]
 fn older_versions_do_not_get_these_steps() {
-    for kind in ["file.read", "http.request", "ws.open", "screen.capture", "image.save", "discord.send", "vision.detect"] {
+    for kind in ["file.read", "http.request", "ws.open", "screen.capture", "image.save", "discord.send", "vision.detect", "memory.read"] {
         let mac = io::sanitize(&json!({ "id": "m", "name": "T", "actions": [{ "id": "a", "type": kind, "params": {} }], "connections": [] }), None).unwrap().mac;
         let file: Json = serde_json::from_str(&io::serialize_file(&mac).unwrap()).unwrap();
         assert_eq!(file["version"], 2, "{kind}");
@@ -199,6 +243,60 @@ fn permissions_come_from_the_settings() {
     // Kept after a restart
     assert!(monomacro_core::store::Store::open(&dir, None).unwrap().access().all_files);
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn memory_has_a_permission_of_its_own() {
+    let dir = std::env::temp_dir().join(format!("monomacro-memory-access-{}", std::process::id()));
+    let mut store = monomacro_core::store::Store::open(&dir, None).unwrap();
+    let mut memory = |patch: Json| {
+        store.update_settings(patch.as_object().unwrap().clone()).unwrap();
+        store.access().memory
+    };
+    // Full access to files and networks does not include it.
+    let other = memory(json!({ "allowAllFiles": true, "allowedSites": ["*"] }));
+    assert_eq!((other.enabled, other.apps.len()), (false, 0));
+    for unclear in [json!("true"), json!(1), json!(null)] {
+        assert!(!memory(json!({ "allowMemory": unclear })).enabled);
+    }
+    // Only full paths of programs, and nothing that stands for all of them.
+    let apps = json!(["C:\\Games\\Game.exe", "c:\\games\\game.EXE", "*", "game.exe", "C:\\Games\\*.exe", "C:\\Games", "C:/Games/b.exe", "\\\\pc\\share\\b.exe", 5]);
+    let approved = memory(json!({ "allowMemory": true, "memoryApps": apps }));
+    assert_eq!((approved.enabled, approved.apps), (true, vec!["C:\\Games\\Game.exe".to_owned(), "\\\\pc\\share\\b.exe".into()]));
+    // Kept, but without effect
+    let off = memory(json!({ "allowMemory": false }));
+    assert_eq!((off.enabled, off.apps.len()), (false, 2));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Values of memory steps in conditions, in expressions and as input of a custom operation.
+#[test]
+fn memory_values_work_like_others() {
+    let raw = json!({
+        "id": "m", "name": "Test", "version": 2, "entry": {},
+        "variables": [
+            { "id": "a", "name": "hp", "type": "number", "value": 0 }, { "id": "b", "name": "fell", "type": "boolean", "value": false },
+            { "id": "c", "name": "details", "type": "text", "value": "" }, { "id": "d", "name": "at", "type": "text", "value": "0x10000" }
+        ],
+        "operations": [{
+            "id": "op", "name": "Report", "inputs": [{ "id": "i", "name": "lost", "type": "number", "value": 0 }],
+            "actions": [{ "id": "r", "type": "key.type", "params": { "text": "lost ${lost}" } }], "connections": []
+        }],
+        "actions": [
+            { "id": "s0", "type": "memory.read", "params": { "address": "", "value": "hp", "changed": "fell", "result": "details" }, "bindings": { "address": "number(at) + 16" }, "order": 0 },
+            { "id": "s1", "type": "flow.if", "params": { "condition": { "type": "expr", "expression": "fell and hp < 50" } }, "order": 1 },
+            { "id": "s2", "type": "custom.run", "params": { "target": "op", "args": { "i": "0 - json(details, 'difference')" } }, "order": 2 }
+        ],
+        "connections": [{ "from": "s0", "fromPort": "out", "to": "s1" }, { "from": "s1", "fromPort": "true", "to": "s2" }]
+    });
+    let mac = io::sanitize(&raw, None).unwrap().mac;
+    assert_eq!(validate::errors(&mac), []);
+    let reply = Reply::new("done").with("value", Value::Num(40.0)).with("changed", Value::Bool(true)).with("result", r#"{"difference":-60}"#.into());
+    let mut host = VirtualHost { replies: vec![reply], ..Default::default() };
+    let result = run(&mac, &mut host);
+    assert_eq!(result.status, RunStatus::Success, "{:?}", result.error);
+    assert!(host.ops[0].contains("offset: 65552"), "{}", host.ops[0]);
+    assert_eq!(host.ops[1], "type lost 60");
 }
 
 /* ---- Images ---- */

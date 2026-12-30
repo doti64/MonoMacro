@@ -11,6 +11,7 @@ use monomacro_core::model::{Macro, RunStatus};
 use monomacro_core::program::Program;
 use monomacro_core::recorder::{RecordedStep, Recorder};
 use monomacro_core::store::Store;
+use monomacro_core::tasks::{Tasks, MAIN};
 use monomacro_core::util::{mask_webhooks, new_id, text};
 use monomacro_core::validate;
 use monomacro_modules::{Modules, Webhooks};
@@ -83,6 +84,7 @@ struct ActiveRun {
     info: RunInfo,
     control: Arc<Control>,
     debugger: Arc<Debugger>,
+    tasks: Arc<Tasks>,
     started: Instant,
 }
 
@@ -120,27 +122,34 @@ impl Shortcuts {
 struct RunOutput {
     core: Arc<Core>,
     run_id: String,
-    limit: LogLimit,
+    /// One for all tasks of the run.
+    limit: Arc<Mutex<LogLimit>>,
+    task: (u64, Option<Arc<str>>),
 }
 
 impl RunOutput {
     fn send(&self, level: LogLevel, node: Option<&str>, message: &str, elapsed: Duration) {
-        self.core.events.push(log_event(&self.run_id, level.name(), node, message, elapsed));
+        self.core.events.push(log_event(&self.run_id, self.task.1.as_deref(), level.name(), node, message, elapsed));
     }
 }
 
 impl Output for RunOutput {
+    fn for_task(&self, id: u64, name: &Arc<str>) -> Self {
+        RunOutput { core: self.core.clone(), run_id: self.run_id.clone(), limit: self.limit.clone(), task: (id, Some(name.clone())) }
+    }
+
     fn node(&mut self, id: &Arc<str>, enter: bool) {
-        self.core.events.node(id, enter);
+        self.core.events.node(self.task.0, id, enter);
     }
 
     fn wants_log(&mut self) -> bool {
-        self.limit.allow()
+        self.limit.lock().allow()
     }
 
     fn log(&mut self, level: LogLevel, node: Option<&Arc<str>>, message: String, elapsed: Duration) {
         let message = mask_webhooks(&message);
-        if let Some(skipped) = self.limit.report() {
+        let skipped = self.limit.lock().report();
+        if let Some(skipped) = skipped {
             self.send(LogLevel::Warn, None, &skipped, elapsed);
         }
         if node.is_none() && level == LogLevel::Warn {
@@ -262,12 +271,14 @@ impl Core {
             Debugger::new(control.clone(), debug.breakpoints, debug.pause_at_start, Box::new(on_pause), Box::new(on_resume))
         });
 
+        let core = self.clone();
+        let tasks = Tasks::new(&control, Some(Box::new(move |list| core.events.tasks(list))));
         {
             let mut run = self.run.lock();
             if run.is_some() {
                 return Err(BUSY.into());
             }
-            *run = Some(ActiveRun { info: info.clone(), control: control.clone(), debugger: debugger.clone(), started });
+            *run = Some(ActiveRun { info: info.clone(), control: control.clone(), debugger: debugger.clone(), tasks: tasks.clone(), started });
             let mut event = json!(info);
             event["type"] = "started".into();
             self.events.push(event);
@@ -278,7 +289,7 @@ impl Core {
         let core = self.clone();
         let run_id = info.run_id.clone();
         let spawned = std::thread::Builder::new().name("macro".into()).stack_size(STACK_SIZE).spawn(move || {
-            let result = core.execute(&mac, &info, control, debugger, cursor);
+            let result = core.execute(&mac, &info, control, debugger, tasks, cursor);
             core.end_run(&info, result);
         });
         if let Err(e) = spawned {
@@ -296,13 +307,14 @@ impl Core {
         info: &RunInfo,
         control: Arc<Control>,
         debugger: Arc<Debugger>,
+        tasks: Arc<Tasks>,
         cursor: Option<SimulatedCursor>,
     ) -> RunResult {
         let started = Instant::now();
         // A bug in one run must not take the app down with it.
         let result = catch_unwind(AssertUnwindSafe(|| {
             let program = Program::compile(mac);
-            let output = RunOutput { core: self.clone(), run_id: info.run_id.clone(), limit: LogLimit::new() };
+            let output = RunOutput { core: self.clone(), run_id: info.run_id.clone(), limit: Arc::new(Mutex::new(LogLimit::new())), task: (MAIN, None) };
             let modules = {
                 let store = self.store.lock();
                 let (access, dir) = (store.access(), store.dir().to_owned());
@@ -311,7 +323,7 @@ impl Core {
                 Modules::new(&control, access, &dir, Box::new(move |id| webhooks.address(id)), cursor.is_some())
             };
             let mut host = WindowsHost::new(control.clone(), debugger.clone(), output, modules, cursor);
-            Engine::new(&program, &mut host, &control, Some(&debugger)).run()
+            Engine::new(&program, &mut host, &control, Some(&debugger)).with_tasks(tasks).run()
         }));
         result.unwrap_or_else(|panic| {
             let text = panic.downcast_ref::<String>().map(String::as_str).or_else(|| panic.downcast_ref::<&str>().copied());
@@ -364,6 +376,14 @@ impl Core {
         let control = self.run.lock().as_ref().map(|r| r.control.clone());
         if let Some(control) = control {
             control.stop();
+        }
+    }
+
+    /// Stops one task of the active run.
+    pub fn stop_task(&self, id: u64) {
+        let tasks = self.run.lock().as_ref().map(|r| r.tasks.clone());
+        if let Some(tasks) = tasks {
+            tasks.stop_one(id);
         }
     }
 

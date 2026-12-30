@@ -4,6 +4,7 @@
 use crate::actions::{self, FieldKind, Role};
 use crate::expr::{expression_error, ValueType};
 use crate::model::{Action, Body, Macro, ScriptInfo};
+use crate::tags;
 use serde_json::Value as Json;
 use std::collections::{HashMap, HashSet};
 
@@ -53,12 +54,17 @@ fn reachable(mac: &Macro) -> HashSet<&str> {
     seen
 }
 
+/// Calls that wait for the script they call. A task begins anew, so it cannot recurse.
+fn waiting_calls(body: &Body) -> impl Iterator<Item = &str> {
+    body.actions.iter().filter(|a| a.enabled && a.is_call() && !a.starts_task()).map(Action::call_target)
+}
+
 /// Script names from `from` back to `to` when calling `from` leads there.
 fn call_path(mac: &Macro, from: &str, to: &str) -> Option<Vec<String>> {
     let mut seen = HashSet::new();
     // Depth-first; each entry is (script, calls still to follow).
     let (info, body) = mac.script(from)?;
-    let mut path = vec![(info, calls(body).collect::<Vec<_>>().into_iter())];
+    let mut path = vec![(info, waiting_calls(body).collect::<Vec<_>>().into_iter())];
     seen.insert(info.id.as_str());
     loop {
         let (info, pending) = path.last_mut()?;
@@ -72,7 +78,7 @@ fn call_path(mac: &Macro, from: &str, to: &str) -> Option<Vec<String>> {
             Some(id) => {
                 if let Some((info, body)) = mac.script(id) {
                     if seen.insert(info.id.as_str()) || info.id == to {
-                        path.push((info, calls(body).collect::<Vec<_>>().into_iter()));
+                        path.push((info, waiting_calls(body).collect::<Vec<_>>().into_iter()));
                     }
                 }
             }
@@ -124,7 +130,8 @@ fn check_action(mac: &Macro, info: &ScriptInfo, a: &Action, names: &HashSet<&str
         return None;
     }
     // Computed parameters are checked again with their real values when the step runs.
-    if a.bindings.is_none() {
+    let tagged = || a.tag_texts(def).any(|(_, text)| tags::has_tags(text, |name| names.contains(name)));
+    if a.bindings.is_none() && !tagged() {
         if let Some(problem) = actions::validate(&a.kind, &a.params) {
             return Some(problem);
         }
@@ -170,6 +177,14 @@ fn check_action(mac: &Macro, info: &ScriptInfo, a: &Action, names: &HashSet<&str
             FieldKind::Asset if !text(value).is_empty() && !mac.assets.iter().any(|x| x.id == text(value)) => {
                 return Some("The asset no longer exists.".into());
             }
+            FieldKind::Task => {
+                let name = text(value).trim().to_lowercase();
+                let mut steps = mac.all_scripts().flat_map(|(_, body)| &body.actions).filter(|a| a.enabled);
+                if !name.is_empty() && !steps.any(|a| mac.task_name(a).is_some_and(|n| n.trim().to_lowercase() == name)) {
+                    return Some(format!("No step starts a task named \"{}\".", text(value).trim()));
+                }
+                None
+            }
             _ => None,
         };
         if let Some(problem) = problem {
@@ -184,9 +199,11 @@ fn check_action(mac: &Macro, info: &ScriptInfo, a: &Action, names: &HashSet<&str
         let missing = "The called script or operation does not exist in this macro.";
         return Some(if a.call_target().is_empty() { "Choose what to run." } else { missing }.into());
     };
-    if let Some(path) = call_path(mac, &target.id, &info.id) {
+    let task = a.starts_task();
+    if let Some(path) = (!task).then(|| call_path(mac, &target.id, &info.id)).flatten() {
         return Some(format!("Recursive call: {} → {}.", info.name, path.join(" → ")));
     }
+    let own = || [&info.inputs, &info.outputs, &info.variables].into_iter().flatten();
     for input in &target.inputs {
         if let Some(problem) = a.call_entry("args", &input.id).and_then(|src| expression_error(src, names)) {
             return Some(format!("Input {}: {problem}", input.name));
@@ -195,6 +212,10 @@ fn check_action(mac: &Macro, info: &ScriptInfo, a: &Action, names: &HashSet<&str
     for output in &target.outputs {
         if let Some(name) = a.call_entry("results", &output.id).filter(|n| !names.contains(n)) {
             return Some(format!("Output {}: variable \"{name}\" does not exist here.", output.name));
+        }
+        // The variables of this script may be gone when the task ends.
+        if let Some(name) = a.call_entry("results", &output.id).filter(|n| task && (own().any(|v| v.name == *n) || !mac.variables.iter().any(|v| v.name == *n))) {
+            return Some(format!("Output {}: a task can only store its results in shared variables, and \"{name}\" is a local one.", output.name));
         }
     }
     None

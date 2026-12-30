@@ -133,7 +133,7 @@ impl monomacro_core::engine::Host for Weeks {
     fn wants_log(&mut self) -> bool {
         false
     }
-    fn log(&mut self, _: monomacro_core::actions::LogLevel, _: &Arc<str>, _: String) {}
+    fn log(&mut self, _: monomacro_core::actions::LogLevel, _: Option<&Arc<str>>, _: String) {}
 }
 
 /* ---- Debugger ---- */

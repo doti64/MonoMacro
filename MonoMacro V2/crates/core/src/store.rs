@@ -3,7 +3,7 @@
 //! Every document is its own file and is replaced atomically, so a crash or
 //! power loss leaves either the old or the new version, never a broken one.
 
-use crate::access::{self, Access, FolderGrant};
+use crate::access::{self, Access, FolderGrant, MemoryAccess};
 use crate::io;
 use crate::model::{Folder, Macro, RunStatus, Stats};
 use crate::templates::{self, NewMacro};
@@ -69,6 +69,8 @@ pub struct Settings {
     pub allow_all_files: bool,
     pub allowed_folders: Vec<FolderGrant>,
     pub allowed_sites: Vec<String>,
+    pub allow_memory: bool,
+    pub memory_apps: Vec<String>,
 }
 
 impl Default for Settings {
@@ -95,6 +97,8 @@ impl Settings {
             allow_all_files: raw.get("allowAllFiles") == Some(&Json::Bool(true)),
             allowed_folders: access::read_folders(raw),
             allowed_sites: access::read_sites(raw),
+            allow_memory: raw.get("allowMemory") == Some(&Json::Bool(true)),
+            memory_apps: access::read_apps(raw),
             recent_ids: recent.filter_map(Json::as_str).take(24).map(str::to_owned).collect(),
         }
     }
@@ -418,7 +422,13 @@ impl Store {
 
     /// What macros may do outside of MonoMacro.
     pub fn access(&self) -> Access {
-        Access { all_files: self.settings.allow_all_files, folders: self.settings.allowed_folders.clone(), sites: self.settings.allowed_sites.clone() }
+        let s = &self.settings;
+        Access {
+            all_files: s.allow_all_files,
+            folders: s.allowed_folders.clone(),
+            sites: s.allowed_sites.clone(),
+            memory: MemoryAccess { enabled: s.allow_memory, apps: s.memory_apps.clone() },
+        }
     }
 
     /* ---- Recovery draft ---- */

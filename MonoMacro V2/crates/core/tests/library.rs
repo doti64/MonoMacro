@@ -196,3 +196,25 @@ fn example_files_are_complete() {
     }
     assert!(count >= 7);
 }
+
+#[test]
+fn custom_operations_belong_to_a_script() {
+    let file = json!({ "format": "monomacro", "version": 2, "macro": {
+        "name": "Farm", "actions": [], "entry": { "id": "main", "name": "Main" },
+        "scripts": [{ "id": "s1", "name": "Farm", "owner": "main", "actions": [] }],
+        "operations": [
+            { "id": "o1", "name": "Dig", "owner": "s1", "actions": [] },
+            { "id": "o2", "name": "From an older version", "actions": [] },
+            { "id": "o3", "name": "Of a missing script", "owner": "gone", "actions": [] },
+            { "id": "o4", "name": "Of an operation", "owner": "o1", "actions": [] }
+        ]
+    } });
+    let mac = io::parse_file(&file.to_string()).unwrap().mac;
+    let owners = |m: &Macro| m.operations.iter().map(|o| o.owner.clone().unwrap()).collect::<Vec<_>>();
+    assert_eq!(owners(&mac), ["s1", "main", "main", "main"]);
+    assert_eq!(mac.scripts[0].owner, None);
+
+    let written = io::serialize_file(&mac).unwrap();
+    let again = io::parse_file(&written).unwrap();
+    assert_eq!((owners(&again.mac), again.warnings), (owners(&mac), vec![]));
+}

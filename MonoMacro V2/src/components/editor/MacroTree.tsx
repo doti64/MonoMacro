@@ -1,15 +1,15 @@
 /** Macro hierarchy: main script, scripts, custom operations, assets and macro settings. */
-import { useRef, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, Blocks, ChevronDown, ChevronRight, Copy, FileCode, FileText, Flag, Image, MoreHorizontal, Pencil, Plus, Settings2, Trash2 } from 'lucide-react';
-import { ASSET_TYPES, callSpec, moveItem, type ScriptKind } from '@core/project';
-import type { ScriptInfo } from '@core/types';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, Blocks, CornerDownRight, ChevronDown, ChevronRight, Copy, FileCode, FileText, Flag, Image, MoreHorizontal, Pencil, Plus, Settings2, Trash2 } from 'lucide-react';
+import { ASSET_TYPES, callSpec, moveItem, moveOperation, operationsOf, ownerOf, type ScriptKind } from '@core/project';
+import type { MacroScript, ScriptInfo } from '@core/types';
 import { requestDeleteAsset, requestDeleteScript } from '../../stores/editorActions';
 import { useEditorStore } from '../../stores/editorStore';
 import { cx } from '../../utils/format';
 import { MenuButton, type MenuItem } from '../common/MenuButton';
 import { importAssets, promptNewScript, promptRenameAsset, promptRenameScript } from './projectPrompts';
 
-function Row({ icon, label, note, active, shown, menu, dragSpec, onClick, onRename }: {
+function Row({ icon, label, note, active, shown, nested, fold, menu, dragSpec, onClick, onRename }: {
   icon: ReactNode;
   label: string;
   note?: string;
@@ -17,13 +17,22 @@ function Row({ icon, label, note, active, shown, menu, dragSpec, onClick, onRena
   active?: boolean;
   /** Shown in the inspector. */
   shown?: boolean;
+  /** Belongs to the script above it. */
+  nested?: boolean;
+  /** Shows or hides what belongs to this row. */
+  fold?: { open: boolean; toggle: () => void };
   menu?: MenuItem[];
   dragSpec?: string;
   onClick: () => void;
   onRename?: () => void;
 }) {
   return (
-    <div className={cx('tree-row', active && 'is-active', shown && 'is-shown')}>
+    <div className={cx('tree-row', active && 'is-active', shown && 'is-shown', nested && 'is-nested')}>
+      {fold && (
+        <button type="button" className="tree-row-fold" aria-expanded={fold.open} aria-label={`Custom operations of ${label}`} title={fold.open ? 'Hide custom operations' : 'Show custom operations'} onClick={fold.toggle}>
+          {fold.open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+        </button>
+      )}
       <button
         type="button"
         className="tree-row-main"
@@ -86,6 +95,7 @@ export function MacroTree() {
   const showPanel = useEditorStore((s) => s.showPanel);
   const mutateDoc = useEditorStore((s) => s.mutateDoc);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   if (!doc) return null;
 
   const moves = (id: string, index: number, count: number): MenuItem[] => [
@@ -93,12 +103,44 @@ export function MacroTree() {
     { label: 'Move down', icon: <ArrowDown size={14} />, disabled: index === count - 1, onClick: () => mutateDoc((m) => moveItem(m, id, 1)) }
   ];
 
-  const scriptRow = (kind: ScriptKind, info: ScriptInfo, index: number, count: number): ReactNode => {
+  const setOpen = (id: string, open: boolean): void => {
+    const next = new Set(folded);
+    if (open) next.delete(id);
+    else next.add(id);
+    setFolded(next);
+  };
+
+  const createOperation = (owner: string): void => {
+    setOpen(owner, true);
+    promptNewScript('operation', owner);
+  };
+
+  /** A script with its custom operations. */
+  const scriptRows = (kind: ScriptKind, info: ScriptInfo, index: number, count: number): ReactNode => {
+    const operations = operationsOf(doc, info.id);
+    return (
+      <Fragment key={info.id}>
+        {scriptRow(kind, info, index, count, operations.length)}
+        {!folded.has(info.id) && operations.map((o, i) => scriptRow('operation', o, i, operations.length))}
+      </Fragment>
+    );
+  };
+
+  const scriptRow = (kind: ScriptKind, info: ScriptInfo, index: number, count: number, operations = 0): ReactNode => {
     const menu: MenuItem[] = [
       { label: 'Rename', icon: <Pencil size={14} />, onClick: () => promptRenameScript(info.id) },
       { label: 'Duplicate', icon: <Copy size={14} />, onClick: () => useEditorStore.getState().copyScript(info.id) }
     ];
+    if (kind !== 'operation') menu.push({ label: 'New custom operation', icon: <Plus size={14} />, separatorBefore: true, onClick: () => createOperation(info.id) });
     if (kind === 'script') menu.push({ label: 'Set as entry point', icon: <Flag size={14} />, onClick: () => useEditorStore.getState().makeEntry(info.id) });
+    if (kind === 'operation') {
+      const home = ownerOf(doc, info as MacroScript).id;
+      const others = [doc.entry, ...doc.scripts].filter((s) => s.id !== home);
+      // More are in the settings of the operation.
+      others.slice(0, 6).forEach((s, i) =>
+        menu.push({ label: `Move to ${s.name}`, icon: <CornerDownRight size={14} />, separatorBefore: i === 0, onClick: () => mutateDoc((m) => moveOperation(m, info.id, s.id)) })
+      );
+    }
     if (kind !== 'entry') {
       menu.push(...moves(info.id, index, count), { label: 'Delete', icon: <Trash2 size={14} />, danger: true, separatorBefore: true, onClick: () => requestDeleteScript(info.id) });
     }
@@ -109,6 +151,8 @@ export function MacroTree() {
         label={info.name}
         note={kind === 'entry' ? 'entry' : undefined}
         active={info.id === scriptId}
+        nested={kind === 'operation'}
+        fold={operations > 0 ? { open: !folded.has(info.id), toggle: () => setOpen(info.id, folded.has(info.id)) } : undefined}
         dragSpec={kind === 'entry' ? undefined : callSpec(kind, info.id)}
         menu={menu}
         onClick={() => openScript(info.id)}
@@ -124,12 +168,9 @@ export function MacroTree() {
       </div>
       <nav className="tree-body" aria-label="Macro contents">
         <Row icon={<Settings2 size={13} />} label="Macro settings" shown={panel === 'macro'} onClick={() => showPanel('macro')} />
-        {scriptRow('entry', doc.entry, 0, 1)}
+        {scriptRows('entry', doc.entry, 0, 1)}
         <Section title="Scripts" count={doc.scripts.length} addLabel="New script" onAdd={() => promptNewScript('script')}>
-          {doc.scripts.map((s, i) => scriptRow('script', s, i, doc.scripts.length))}
-        </Section>
-        <Section title="Custom operations" count={doc.operations.length} addLabel="New custom operation" onAdd={() => promptNewScript('operation')}>
-          {doc.operations.map((s, i) => scriptRow('operation', s, i, doc.operations.length))}
+          {doc.scripts.map((s, i) => scriptRows('script', s, i, doc.scripts.length))}
         </Section>
         <Section title="Assets" count={doc.assets.length} addLabel="Add asset" onAdd={() => fileRef.current?.click()}>
           {doc.assets.map((a, i) => (

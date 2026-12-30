@@ -63,8 +63,14 @@ fn expressions() {
     let random: Vec<f64> = data["random"].as_array().unwrap().iter().filter_map(Json::as_f64).collect();
     let cases = data["cases"].as_array().unwrap();
     let mut report = Report::default();
+    let mut added = 0;
     for case in cases {
         let src = case["src"].as_str().unwrap();
+        // Functions that did not exist in MonoMacro 1
+        if matches!(case["err"].as_str(), Some("Unknown function \"if\"." | "Unknown function \"lower\"." | "Unknown function \"replace\"." | "Unknown function \"upper\".")) {
+            added += 1;
+            continue;
+        }
         let mut env = Vars(vars.values().filter_map(Value::from_json).collect(), &random, 0);
         let result = Expr::parse(src).and_then(|mut e| {
             e.each_var(&mut |name, slot| *slot = names.iter().position(|n| ***n == **name).map_or(Slot::Unknown, Slot::Local));
@@ -76,7 +82,8 @@ fn expressions() {
         };
         report.check(src.into(), &plain(&got), &plain(case));
     }
-    report.finish(cases.len());
+    assert!(added < cases.len() / 10, "{added} skipped");
+    report.finish(cases.len() - added);
 }
 
 #[test]
@@ -94,10 +101,16 @@ fn runs() {
         report.check(format!("#{i} warnings"), &json!(parsed.warnings), &case["warnings"]);
         let complete = !case["sane"].is_null();
         if complete {
-            if !report.check(format!("#{i} macro"), &plain(&json!(mac)), &plain(&case["sane"])) {
+            // MonoMacro 1 does not know owners: its operations go to the main script.
+            let mut want = case["sane"].clone();
+            let entry = want["entry"]["id"].clone();
+            for o in want["operations"].as_array_mut().unwrap() {
+                o["owner"] = entry.clone();
+            }
+            if !report.check(format!("#{i} macro"), &plain(&json!(mac)), &plain(&want)) {
                 continue;
             }
-            assert_eq!(serde_json::to_string(&mac).unwrap(), case["sane"].to_string(), "key order of #{i}");
+            assert_eq!(serde_json::to_string(&mac).unwrap(), want.to_string(), "key order of #{i}");
             let issues: Vec<Json> = validate::errors(&mac).into_iter().map(|x| json!([x.node_id, x.message])).collect();
             let want: Vec<&Json> = case["issues"].as_array().unwrap().iter().collect();
             // The editor also lists problems of scripts that are never called; those do not block a run.

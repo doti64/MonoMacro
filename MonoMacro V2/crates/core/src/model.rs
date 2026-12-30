@@ -1,6 +1,7 @@
 //! Persisted macro model. Field names and order match the editor's TypeScript
 //! types (`src/core/types.ts`).
 
+use crate::actions::{ActionDef, Field, FieldKind};
 use crate::expr::{Value, ValueType};
 use crate::util::Params;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -68,6 +69,12 @@ model!(Action {
 });
 
 impl Action {
+    /// Texts that can contain tags: all that are not calculated already, except for names of keys.
+    pub fn tag_texts<'a>(&'a self, def: &'static ActionDef) -> impl Iterator<Item = (&'static Field, &'a str)> {
+        let fields = def.fields.iter().filter(|f| matches!(f.kind, FieldKind::Text) && f.key != "key" && self.kind != "flow.comment");
+        fields.filter(|f| !self.bindings().any(|(key, _)| key == f.key)).filter_map(|f| Some((f, self.params.get(f.key)?.as_str()?)))
+    }
+
     pub fn bindings(&self) -> impl Iterator<Item = (&str, &str)> {
         self.bindings.iter().flatten().filter_map(|(k, v)| Some((k.as_str(), v.as_str()?)))
     }
@@ -79,6 +86,11 @@ impl Action {
 
     pub fn call_target(&self) -> &str {
         crate::util::text(&self.params, "target", "")
+    }
+
+    /// Whether a call starts a task instead of waiting for the result.
+    pub fn starts_task(&self) -> bool {
+        self.is_call() && crate::util::flag(&self.params, "task")
     }
 
     pub fn is_call(&self) -> bool {
@@ -154,6 +166,12 @@ model!(Script {
     info: ScriptInfo,
     #[serde(flatten)]
     body: Body,
+    /// For custom operations: the script that defines them. Only for organisation, all scripts can use them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    owner: Option<String>,
+    /// Other tasks cannot use mouse and keyboard while this runs.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    keep_input: bool,
 });
 
 model!(Asset {
@@ -190,6 +208,17 @@ model!(Macro {
 });
 
 impl Macro {
+    /// Name of the task that a call starts: its own or that of the script.
+    pub fn task_name<'a>(&'a self, call: &'a Action) -> Option<&'a str> {
+        if !call.starts_task() {
+            return None;
+        }
+        match crate::util::text(&call.params, "taskName", "").trim() {
+            "" => self.script(call.call_target()).map(|(info, _)| info.name.as_str()),
+            name => Some(name),
+        }
+    }
+
     /// Main script first, then scripts, then custom operations.
     pub fn all_scripts(&self) -> impl Iterator<Item = (&ScriptInfo, &Body)> {
         std::iter::once((&self.entry, &self.body)).chain(self.scripts.iter().chain(&self.operations).map(|s| (&s.info, &s.body)))

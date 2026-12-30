@@ -1,0 +1,22 @@
+[package]
+name = "monomacro-memory"
+description = "Optional read-only access to the memory of applications that the user approved."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+monomacro-core = { path = "../core" }
+parking_lot = "0.12"
+serde_json = { version = "1", features = ["preserve_order"] }
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_System_Diagnostics_Debug",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_Kernel",
+  "Win32_System_Memory",
+  "Win32_System_ProcessStatus",
+  "Win32_System_RemoteDesktop",
+  "Win32_System_Threading",
+] }

@@ -2958,6 +2958,43 @@ button.log-node:hover {
   cursor: not-allowed;
 }
 
+.tree-body .tree-row.is-nested .tree-row-main {
+  padding-left: 34px;
+}
+
+/* Lies in the free space before the icon, so that names stay aligned. */
+.tree-row {
+  position: relative;
+}
+
+.tree-row-fold {
+  position: absolute;
+  left: 2px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 100%;
+  color: var(--faint);
+}
+
+.tree-row-fold:hover {
+  color: var(--text);
+}
+
+.tree-body > .tree-row .tree-row-fold ~ .tree-row-main {
+  padding-left: 20px;
+}
+
+.lib-subcategory {
+  padding-left: 10px;
+}
+
+.lib-subcategory .lib-category-head {
+  height: 22px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 /* ---- Script switcher ----------------------------------------------------- */
 
 .script-bar {
@@ -3056,6 +3093,20 @@ button.log-node:hover {
   order: 3;
 }
 
+.param-label .bind-toggle + .bind-toggle {
+  margin-left: -2px;
+}
+
+.tag-names {
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.tag-preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .bind-toggle:hover {
   color: var(--text);
   border-color: var(--border-strong);
@@ -3126,4 +3177,72 @@ button.log-node:hover {
   margin-top: 0;
   padding-top: 0;
   border-top: none;
+}
+
+/* ---- Tasks ---------------------------------------------------------------- */
+
+.run-tasks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex-shrink: 0;
+  max-height: 58px;
+  padding: 4px 10px;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--border);
+}
+
+.run-task {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 220px;
+  height: 22px;
+  padding-left: 6px;
+  font-size: 11px;
+  color: var(--accent);
+  background: var(--raised);
+  border: 1px solid var(--border);
+}
+
+.run-task > svg {
+  flex-shrink: 0;
+}
+
+.run-task.is-paused {
+  color: var(--warn);
+}
+
+.run-task-name {
+  min-width: 0;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.run-task-name:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.run-log-task {
+  flex-shrink: 1;
+  min-width: 60px;
+  max-width: 130px;
+  height: 22px;
+  padding: 0 4px;
+  font-size: 10.5px;
+  color: var(--muted);
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+}
+
+.run-log-task.active {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.log-task {
+  max-width: 120px;
+  color: var(--text-2);
 }

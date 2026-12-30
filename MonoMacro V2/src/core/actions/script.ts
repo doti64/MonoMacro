@@ -7,7 +7,9 @@ import { IN_PORT, NEXT_PORT, defineAction } from './registry';
 /*
  * Variables and calls. Calls are carried out by the execution engine. Their
  * parameters are `target` (script id), `args` (input id → expression) and
- * `results` (output id → variable name). The editors show them with the name
+ * `results` (output id → variable name). With `task` they start a task and do
+ * not wait: `taskName`, `taskAgain` (leave, restart, another), `taskError`
+ * (stop, continue) and `taskEnd` (finish, stop). The editors show them with the name
  * of the called script, see `stepDef` in project.ts.
  */
 

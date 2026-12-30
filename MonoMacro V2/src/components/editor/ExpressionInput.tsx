@@ -1,6 +1,7 @@
 /** Inputs for expressions and variables, aware of what is in scope in the active script. */
 import { useMemo, useRef, useState } from 'react';
 import { FUNCTION_USAGE, expressionError } from '@core/expressions';
+import { TAGS } from '@core/tags';
 import { addVariable, getScript, variableError, variablesInScope, type ScopedVariable } from '@core/project';
 import type { ValueType } from '@core/types';
 import { useAppStore } from '../../stores/appStore';
@@ -55,7 +56,7 @@ export function ExpressionInput({ value, label, placeholder, optional, onChange 
         placeholder={placeholder}
         aria-label={label}
         spellCheck={false}
-        title={`Numbers, "text", true / false, + - * / %, == != < >, and / or / not\n${FUNCTION_USAGE.join('  ')}`}
+        title={`Numbers, "text", true / false, + - * / %, == != < >, and / or / not\n${FUNCTION_USAGE.join('  ')}\nBuilt-in values: ${TAGS.map((t) => t.name).join('  ')}`}
         onChange={(e) => onChange(e.target.value)}
         onFocus={() => {
           setFocused(true);
@@ -99,23 +100,27 @@ const SCOPE_LABELS: Array<[ScopedVariable['scope'], string]> = [
 
 const START = { number: 'the number 0', text: 'an empty text', boolean: 'false', image: 'an empty image' };
 
-export function VariableSelect({ value, label, none, newType = 'number', only, onChange }: { value: string; label: string; none: string; newType?: ValueType; /** Which variables to offer; default: all. */ only?: 'images' | 'values'; onChange: (name: string) => void }) {
-  const scope = useScope().filter((v) => !only || v.def.name === value || (v.def.type === 'image') === (only === 'images'));
+export function VariableSelect({ value, label, none, newType = 'number', only, shared, onChange }: { value: string; label: string; none: string; newType?: ValueType; /** Which variables to offer; default: all. */ only?: 'images' | 'values'; /** Offers only shared variables. */ shared?: boolean; onChange: (name: string) => void }) {
+  const scope = useScope().filter((v) => !shared || v.scope === 'shared').filter((v) => !only || v.def.name === value || (v.def.type === 'image') === (only === 'images'));
   const missing = value !== '' && !scope.some((v) => v.def.name === value);
 
   const create = (): void => {
     const { doc, scriptId } = useEditorStore.getState();
     if (!doc) return;
     useAppStore.getState().setPrompt({
-      title: 'New local variable',
-      message: `It exists while this script runs and starts as ${START[newType]}. Change its type and starting value in the script settings.`,
+      title: shared ? 'New shared variable' : 'New local variable',
+      message: `${shared ? 'Every script can use it. It' : 'It exists while this script runs and'} starts as ${START[newType]}. Change its type and starting value in the script settings.`,
       label: 'Name',
       placeholder: 'e.g. count',
       confirmLabel: 'Create variable',
       maxLength: 40,
-      validate: (name) => variableError(useEditorStore.getState().doc ?? doc, scriptId, name.trim()),
+      validate: (name) => {
+        const current = useEditorStore.getState().doc ?? doc;
+        // A local variable of the same name would hide a shared one.
+        return variableError(current, scriptId, name.trim()) ?? (shared ? variableError(current, null, name.trim()) : null);
+      },
       onSubmit: (name) => {
-        useEditorStore.getState().mutateDoc((m) => addVariable(m, scriptId, 'variables', { name: name.trim(), type: newType }).macro);
+        useEditorStore.getState().mutateDoc((m) => addVariable(m, shared ? null : scriptId, 'variables', { name: name.trim(), type: newType }).macro);
         onChange(name.trim());
       }
     });
@@ -137,7 +142,7 @@ export function VariableSelect({ value, label, none, newType = 'number', only, o
           </optgroup>
         );
       })}
-      <option value={NEW}>+ New local variable…</option>
+      <option value={NEW}>+ New {shared ? 'shared' : 'local'} variable…</option>
     </select>
   );
 }

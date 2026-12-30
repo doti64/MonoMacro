@@ -5,6 +5,7 @@ import { useEditorStore } from '../../stores/editorStore';
 import { cx } from '../../utils/format';
 import { NumberInput } from '../common/NumberInput';
 import { ExpressionInput } from './ExpressionInput';
+import { PickOnScreen } from './PickOnScreen';
 
 interface ConditionEditorProps {
   value: unknown;
@@ -52,6 +53,15 @@ export function ConditionEditor({ value, onChange }: ConditionEditorProps) {
         </>
       ) : isPixel ? (
         <>
+          <PickOnScreen
+            label="Pick on screen"
+            title="Click a pixel on the screen to fill in its position and color"
+            onPick={(pixel) => {
+              beginGesture();
+              onChange({ ...cond, ...pixel, type: 'pixel' });
+              endGesture();
+            }}
+          />
           <div className="cond-grid">
             <label className="cond-field">
               <span className="cond-label">X</span>
@@ -59,7 +69,6 @@ export function ConditionEditor({ value, onChange }: ConditionEditorProps) {
                 className="input-sm"
                 value={cond.x ?? 0}
                 integer
-                min={0}
                 onChange={(n) => onChange({ ...cond, type: 'pixel', x: Math.round(n) })}
                 onFocus={beginGesture}
                 onBlur={endGesture}
@@ -71,7 +80,6 @@ export function ConditionEditor({ value, onChange }: ConditionEditorProps) {
                 className="input-sm"
                 value={cond.y ?? 0}
                 integer
-                min={0}
                 onChange={(n) => onChange({ ...cond, type: 'pixel', y: Math.round(n) })}
                 onFocus={beginGesture}
                 onBlur={endGesture}

@@ -24,6 +24,10 @@ export interface AppSettings {
   allowedFolders: FolderGrant[];
   /** Sites that network steps may use: `example.com`, `*.example.com`, `host:8080` or `*`. */
   allowedSites: string[];
+  /** Whether memory steps work at all. */
+  allowMemory: boolean;
+  /** Full paths of the applications whose memory macros may read. */
+  memoryApps: string[];
 }
 
 /** `write` can add files, only `full` can replace, move and delete them. */
@@ -40,6 +44,13 @@ export interface ScreenBox {
   height: number;
 }
 
+/** A pixel that the user clicked. The color is written as #rrggbb. */
+export interface PickedPixel {
+  x: number;
+  y: number;
+  color: string;
+}
+
 /** What a "Capture screen" step takes a picture of. */
 export type CapturedArea = { area: 'full' } | { area: 'monitor'; monitor: number } | ({ area: 'region' } & ScreenBox);
 
@@ -49,6 +60,9 @@ export interface FolderGrant {
   path: string;
   access: FolderAccess;
 }
+
+/** The last part of a path. */
+export const fileName = (path: string): string => path.split('\\').pop() ?? path;
 
 /** Why a site cannot be added to `allowedSites`, or null. */
 export function siteError(site: string): string | null {
@@ -70,7 +84,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   recentIds: [],
   allowAllFiles: false,
   allowedFolders: [],
-  allowedSites: []
+  allowedSites: [],
+  allowMemory: false,
+  memoryApps: []
 };
 
 export type RunMode = 'real' | 'dry';
@@ -109,10 +125,18 @@ export interface ActiveRunInfo {
   startedAt: number;
 }
 
+export interface ActiveTask {
+  id: number;
+  name: string;
+  paused: boolean;
+  nodeId: string | null;
+}
+
 export type RunStreamEvent =
   | ({ type: 'started' } & ActiveRunInfo)
-  | { type: 'node'; runId: string; nodeId: string; phase: 'enter' | 'exit' }
-  | { type: 'log'; runId: string; level: LogLevel; message: string; nodeId?: string; elapsedMs: number; time: number }
+  /** Steps that are being executed: that of the main script and those of the running tasks. */
+  | { type: 'active'; runId: string; nodeId: string | null; tasks: ActiveTask[] }
+  | { type: 'log'; runId: string; level: LogLevel; message: string; nodeId?: string; /** Name of the task; none for the main script. */ task?: string; elapsedMs: number; time: number }
   /** Sent when a run pauses. */
   | { type: 'paused'; runId: string; state: PausedState }
   /** `pausedMs` is the total time the run has spent paused. */
@@ -241,6 +265,8 @@ export interface MonoMacroApi {
     saveLog(suggestedName: string, text: string): Promise<ExportResult>;
     /** Asks for a folder. null if the dialog was cancelled. */
     pickFolder(): Promise<string | null>;
+    /** Asks for the .exe file of an application. null if the dialog was cancelled. */
+    pickApp(): Promise<string | null>;
   };
   screen: {
     /**
@@ -248,10 +274,14 @@ export interface MonoMacroApi {
      * `image`, or in the coordinates of mouse steps. null if cancelled.
      */
     select(image: CapturedArea | null): Promise<ScreenBox | null>;
+    /** Lets the user click a pixel, with a magnifier next to the mouse. null if cancelled. */
+    pick(): Promise<PickedPixel | null>;
   };
   run: {
     start(req: RunRequest): Promise<RunStartResult>;
     stop(): Promise<void>;
+    /** Stops one task of the active run. */
+    stopTask(id: number): Promise<void>;
     /** Pauses, continues or steps the active run. */
     debug(command: DebugCommand): Promise<void>;
     /** Replaces the breakpoints of the active run. */

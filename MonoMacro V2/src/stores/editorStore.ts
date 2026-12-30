@@ -134,7 +134,8 @@ interface EditorState {
   /** Opens the script that contains a step. False when the step does not exist. */
   openScriptOf: (nodeId: string) => boolean;
   showPanel: (panel: InspectorPanel) => void;
-  createScript: (kind: 'script' | 'operation', name: string) => void;
+  /** `owner`: the script a custom operation goes to. */
+  createScript: (kind: 'script' | 'operation', name: string, owner?: string) => void;
   copyScript: (id: string) => void;
   removeScript: (id: string) => void;
   makeEntry: (id: string) => void;
@@ -398,10 +399,10 @@ export const useEditorStore = create<EditorState>((set, get) => {
       set({ panel, selectedIds: [], selectedGroupId: null });
     },
 
-    createScript(kind, name) {
+    createScript(kind, name, owner) {
       let id = '';
       get().mutateDoc((doc) => {
-        const res = addScript(doc, kind, name);
+        const res = addScript(doc, kind, name, owner);
         id = res.id;
         return res.macro;
       });

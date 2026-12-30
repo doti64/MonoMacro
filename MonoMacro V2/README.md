@@ -22,6 +22,7 @@ Needs [Rust](https://rustup.rs) and Node.js.
 | --- | --- |
 | `crates/core` | Engine, debugger, recorder logic, file format and library. No Windows code |
 | `crates/modules` | Filesystem, networking, image, Discord and recognition steps, permissions and webhook storage |
+| `crates/memory` | Optional read-only access to the memory of approved applications |
 | `crates/vision` | Trainable object recognition. Independent of the rest of MonoMacro |
 | `crates/win` | Input, screen, hooks, shortcuts and timing with the Windows API |
 | `src-tauri` | The app: window, commands, runs, events for the interface |
@@ -39,6 +40,10 @@ The steps are described in `crates/core/src/modules.rs` (engine) and
 failures and limits.
 [docs/SCREEN_AND_DISCORD.md](docs/SCREEN_AND_DISCORD.md) covers images, screen
 capture and Discord webhooks.
+[docs/COLOR.md](docs/COLOR.md) covers finding colors on the screen.
+[docs/TASKS.md](docs/TASKS.md) explains tasks, which run at the same time as the main script.
+[docs/TEXT.md](docs/TEXT.md) lists tags such as `${Time}` and the text functions.
+[docs/MEMORY.md](docs/MEMORY.md) covers the optional memory steps and their permissions.
 [docs/RECOGNITION.md](docs/RECOGNITION.md) covers recognition models: use, limits, file
 format and how to add another recognition method.
 

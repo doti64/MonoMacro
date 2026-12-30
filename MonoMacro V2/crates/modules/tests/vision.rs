@@ -74,6 +74,14 @@ fn from_images_to_results() {
     let part = detect(&mut b, json!({ "area": "region", "x": 260, "y": 160, "width": 120, "height": 120, "labels": "TARGET" })).unwrap();
     assert!(number(&part, "count") == 1.0 && (number(&part, "bestX") - 316.0).abs() <= 3.0);
 
+    // Missing folders are created, but only where macros may write.
+    b.ok("vision.save", json!({ "model": "m", "path": "@write/new/deep/m.mmvision", "withImages": false }));
+    b.ok("vision.load", json!({ "model": "deep", "path": "@write/new/deep/m.mmvision" }));
+    for place in ["read", "outside"] {
+        b.fail("vision.save", json!({ "model": "m", "path": format!("@{place}/new/m.mmvision"), "withImages": false }), "");
+        assert!(!b.path(&format!("{place}/new")).exists());
+    }
+
     // Independent models at the same time
     teach(&mut b, "other");
     b.ok("vision.load", json!({ "model": "copy", "path": "@write/m.mmvision" }));
@@ -100,6 +108,8 @@ fn mistakes_are_explained_and_keep_the_model() {
     b.fail("vision.train", json!({ "model": "m" }), "no labelled training images");
     b.fail("vision.add", json!({ "model": "m", "image": ["a"], "label": "x", "area": "region", "x": 90, "y": 0, "width": 20, "height": 20 }), "not inside the image");
     b.fail("vision.save", json!({ "model": "m", "path": "@write/x.mmvision", "withImages": false }), "not trained yet");
+    b.fail("vision.save", json!({ "model": "m", "path": "@write/no/x.mmvision", "withImages": false }), "not trained yet");
+    assert!(!b.path("write/no").exists());
     // The failures did not remove it.
     b.ok("vision.info", json!({ "model": "m" }));
     b.fail("vision.save", json!({ "model": "m", "path": "@read/x.mmvision", "withImages": true }), "");
@@ -109,7 +119,7 @@ fn mistakes_are_explained_and_keep_the_model() {
     b.fail("vision.save", json!({ "model": "m", "path": "@write/x.mmvision", "withImages": true }), "already exists");
     b.put("read/bad.mmvision", "something else");
     b.fail("vision.load", json!({ "model": "m", "path": "@read/bad.mmvision" }), "not a recognition model");
-    b.fail("vision.load", json!({ "model": "m", "path": "@read/none.mmvision" }), "");
+    b.fail("vision.load", json!({ "model": "m", "path": "@read/none.mmvision" }), "no model file");
     b.fail("vision.load", json!({ "model": "m", "path": "@outside/none.mmvision" }), "");
     b.ok("vision.info", json!({ "model": "m" }));
     for i in 0..19 {
@@ -127,6 +137,8 @@ fn dry_runs_change_nothing() {
     b.ok("vision.train", json!({ "model": "m" }));
     b.ok("vision.save", json!({ "model": "m", "path": "@write/m.mmvision", "withImages": true }));
     assert!(!b.path("write/m.mmvision").exists());
+    b.ok("vision.save", json!({ "model": "m", "path": "@write/new/m.mmvision", "withImages": true }));
+    assert!(!b.path("write/new").exists());
     b.ok("vision.load", json!({ "model": "m", "path": "@write/m.mmvision" }));
     assert_eq!(number(&detect(&mut b, json!({})).unwrap(), "count"), 0.0);
     b.fail("vision.load", json!({ "model": "m", "path": "@outside/m.mmvision" }), "");
@@ -191,4 +203,23 @@ fn soak() {
         n += 1;
     }
     println!("{n} rounds");
+}
+
+#[test]
+fn tasks_share_models() {
+    let mut b = Bench::new();
+    large(&mut b);
+    let mut trainer = b.task();
+    let control = trainer.control.clone();
+    let thread = std::thread::spawn(move || trainer.run("vision.train", json!({ "model": "m" })).is_err());
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    // Waits while the other task changes the model. That one is stopped, but the model stays.
+    let stopper = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        control.stop();
+    });
+    let info: Json = serde_json::from_str(&result(&b.ok("vision.info", json!({ "model": "m" })))).unwrap();
+    assert_eq!((&info["trained"], &info["images"]), (&json!(false), &json!(6)));
+    assert!(thread.join().unwrap(), "the training was stopped");
+    stopper.join().unwrap();
 }

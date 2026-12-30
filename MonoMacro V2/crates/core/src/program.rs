@@ -7,6 +7,8 @@ use crate::condition::{parse_hex, Condition};
 use crate::expr::{Expr, Slot, Value, ValueType};
 use crate::model::{Action, Asset, Body, Macro, ScriptInfo, Variable};
 use crate::modules::Call;
+use crate::tasks::Again;
+use crate::tags;
 use crate::util::{js_round, loose_num, text, texts, Params};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -20,6 +22,7 @@ pub struct SlotDef {
 }
 
 pub struct Program {
+    pub name: String,
     /// The main script is at index 0.
     pub scripts: Vec<ScriptCode>,
     pub shared: Vec<SlotDef>,
@@ -31,6 +34,8 @@ pub struct Program {
 pub struct ScriptCode {
     pub id: Arc<str>,
     pub name: String,
+    /// Other tasks cannot use mouse and keyboard while this runs.
+    pub keep_input: bool,
     pub first: Option<usize>,
     pub steps: Vec<Step>,
     pub locals: Vec<SlotDef>,
@@ -145,6 +150,17 @@ pub struct CallCode {
     pub args: Vec<(usize, Source)>,
     /// Output number → variable of the caller.
     pub results: Vec<(usize, Arc<str>, Slot)>,
+    /// For calls that start a task.
+    pub task: Option<TaskCode>,
+}
+
+pub struct TaskCode {
+    pub name: Arc<str>,
+    pub again: Again,
+    /// When it fails, only the task ends and not the macro.
+    pub alone: bool,
+    /// Ends when the main script does.
+    pub until_main: bool,
 }
 
 /* ---- Variables ---- */
@@ -158,7 +174,7 @@ pub struct Scope<'a> {
 impl Scope<'_> {
     pub fn slot(&self, name: &str) -> Slot {
         let find = |list: &[SlotDef]| list.iter().position(|s| &*s.name == name);
-        find(self.locals).map(Slot::Local).or_else(|| find(self.shared).map(Slot::Shared)).unwrap_or(Slot::Unknown)
+        find(self.locals).map(Slot::Local).or_else(|| find(self.shared).map(Slot::Shared)).or_else(|| tags::find(name).map(Slot::Tag)).unwrap_or(Slot::Unknown)
     }
 
     pub fn parse(&self, source: &str) -> Source {
@@ -214,6 +230,7 @@ impl Program {
         let shared = slots(mac.variables.iter());
         let scripts = mac.all_scripts().map(|(info, body)| script(mac, info, body, &shared, &targets)).collect();
         Program {
+            name: mac.name.clone(),
             scripts,
             shared,
             assets: mac.assets.clone(),
@@ -266,6 +283,7 @@ fn script(mac: &Macro, info: &ScriptInfo, body: &Body, shared: &[SlotDef], targe
     ScriptCode {
         id: info.id.as_str().into(),
         name: info.name.clone(),
+        keep_input: mac.scripts.iter().chain(&mac.operations).any(|s| s.info.id == info.id && s.keep_input),
         first: roots.first().copied().or(if steps.is_empty() { None } else { Some(0) }),
         steps,
         inputs: io(&info.inputs),
@@ -282,7 +300,9 @@ fn work(
     targets: &HashMap<&str, usize>,
     link: impl Fn(&str) -> Option<usize>,
 ) -> Work {
-    let fields: Vec<_> = a.bindings().filter_map(|(key, src)| Some((def.field(key)?, scope.parse(src)))).collect();
+    let mut fields: Vec<_> = a.bindings().filter_map(|(key, src)| Some((def.field(key)?, scope.parse(src)))).collect();
+    let tagged: Vec<_> = a.tag_texts(def).filter_map(|(field, text)| Some((field, Ok(tags::template(text, |name| scope.slot(name))?)))).collect();
+    fields.extend(tagged);
     let computed = !fields.is_empty();
     match def.role {
         Role::Action if computed => Work::Action(ActionCode::Computed(Computed { params: a.params.clone(), fields })),
@@ -308,6 +328,16 @@ fn work(
                 target,
                 args: entries(|s| &s.inputs, "args").map(|(i, src)| (i, scope.parse(src))).collect(),
                 results: entries(|s| &s.outputs, "results").map(|(i, name)| (i, name.into(), scope.slot(name))).collect(),
+                task: mac.task_name(a).map(|name| TaskCode {
+                    name: name.into(),
+                    again: match text(&a.params, "taskAgain", "") {
+                        "restart" => Again::Restart,
+                        "another" => Again::Another,
+                        _ => Again::Leave,
+                    },
+                    alone: text(&a.params, "taskError", "") == "continue",
+                    until_main: text(&a.params, "taskEnd", "") == "stop",
+                }),
             })
         }
         Role::Break => Work::Break,

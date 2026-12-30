@@ -45,6 +45,10 @@ pub enum FieldKind {
     Images(usize),
     /// Id of a webhook in the settings.
     Webhook,
+    /// Name of a task; empty means all.
+    Task,
+    /// File name of an application whose memory the user lets macros read.
+    App,
 }
 
 pub struct Field {
@@ -101,6 +105,7 @@ const fn jump(kind: &'static str, title: &'static str, role: Role) -> ActionDef 
 const BUTTON: Field = field("button", "Button", FieldKind::Select(&["left", "right", "middle"]));
 const CURVE: Field = field("curve", "Curve", FieldKind::Select(&["smooth", "linear"]));
 const CONDITION: Field = field("condition", "Condition", FieldKind::Condition);
+const TASK: Field = field("task", "Task", FieldKind::Task);
 const KEY: Field = field("key", "Key / combo", FieldKind::Text);
 
 static ACTIONS: &[ActionDef] = &[
@@ -180,6 +185,10 @@ static ACTIONS: &[ActionDef] = &[
     ActionDef { kind: "script.call", title: "Run script", role: Role::Call, outputs: NEXT, fields: &[] },
     jump("script.return", "Return", Role::Return),
     ActionDef { kind: "custom.run", title: "Custom operation", role: Role::Call, outputs: NEXT, fields: &[] },
+    action("task.wait", "Wait for task", &[TASK, int("timeoutMs", "Wait at most", 0.0, 86_400_000.0), modules::ON_ERROR, modules::ERROR_TO]),
+    action("task.stop", "Stop task", &[TASK]),
+    action("task.pause", "Pause task", &[TASK]),
+    action("task.resume", "Resume task", &[TASK]),
     action("system.open", "Open file or URL", &[field("target", "File, app or URL", FieldKind::Text)]),
     action("system.clipboard", "Copy to clipboard", &[field("text", "Text", FieldKind::Text)]),
     action("system.asset", "Copy asset to clipboard", &[field("asset", "Asset", FieldKind::Asset)]),
@@ -188,7 +197,7 @@ static ACTIONS: &[ActionDef] = &[
 static UNKNOWN: ActionDef = action("", "Unknown action", &[]);
 
 pub fn find(kind: &str) -> Option<&'static ActionDef> {
-    ACTIONS.iter().chain(modules::ACTIONS).find(|d| d.kind == kind)
+    ACTIONS.iter().chain(modules::ACTIONS).chain(modules::memory::ACTIONS).find(|d| d.kind == kind)
 }
 
 /// Definition lookup that never fails: unknown types look like a plain step.
@@ -215,6 +224,8 @@ pub fn defaults(kind: &str) -> Params {
         "flow.log" => json!({ "message": "Checkpoint", "level": "info" }),
         "var.set" => json!({ "name": "", "value": "0" }),
         "script.call" | "custom.run" => json!({ "target": "", "args": {}, "results": {} }),
+        "task.wait" => json!({ "task": "", "timeoutMs": 0, "onError": "stop", "errorTo": "" }),
+        "task.stop" | "task.pause" | "task.resume" => json!({ "task": "" }),
         "system.open" => json!({ "target": "" }),
         "system.asset" => json!({ "asset": "" }),
         _ => modules::defaults(kind).unwrap_or_else(|| json!({})),
@@ -351,6 +362,28 @@ pub enum Op {
     CopyText(String),
     CopyAsset(String),
     Module(modules::Call),
+    /// With the name of the task; `None` means all.
+    Task(Option<String>, TaskRequest),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TaskRequest {
+    /// With a time limit in milliseconds.
+    Wait(Option<f64>),
+    Stop,
+    Pause(bool),
+}
+
+impl Op {
+    /// Whether only one task at a time may do this. The clipboard counts too,
+    /// because it is used together with the keys that paste.
+    pub fn uses_input(&self) -> bool {
+        match self {
+            Op::Move { .. } | Op::MoveBy { .. } | Op::Click { .. } | Op::Button(..) | Op::Scroll { .. } | Op::Drag { .. } => true,
+            Op::Press { .. } | Op::Keys(..) | Op::Type { .. } | Op::CopyText(_) | Op::CopyAsset(_) => true,
+            Op::Nothing | Op::Log(..) | Op::SetVariable { .. } | Op::Wait { .. } | Op::Open(_) | Op::Module(_) | Op::Task(..) => false,
+        }
+    }
 }
 
 pub fn build(kind: &str, p: &Params) -> Result<Op, String> {
@@ -363,6 +396,7 @@ pub fn build(kind: &str, p: &Params) -> Result<Op, String> {
         let t = text(p, key, "");
         if t.is_empty() { Err(message.to_owned()) } else { Ok(t.to_owned()) }
     };
+    let task = || Some(text(p, "task", "").trim().to_owned()).filter(|t| !t.is_empty());
     Ok(match kind {
         "mouse.move" => Op::Move { x: round("x"), y: round("y"), duration: travel(), smooth: smooth() },
         "mouse.move_relative" => Op::MoveBy { dx: n("dx"), dy: n("dy"), duration: travel(), smooth: smooth() },
@@ -396,6 +430,10 @@ pub fn build(kind: &str, p: &Params) -> Result<Op, String> {
             Op::Log(level, text(p, "message", "").into())
         }
         "var.set" => Op::SetVariable { name: text(p, "name", "").into(), source: text(p, "value", "").into() },
+        "task.wait" => Op::Task(task(), TaskRequest::Wait(Some(whole("timeoutMs", 0.0, 0.0, 86_400_000.0)).filter(|ms| *ms > 0.0))),
+        "task.stop" => Op::Task(task(), TaskRequest::Stop),
+        "task.pause" => Op::Task(task(), TaskRequest::Pause(true)),
+        "task.resume" => Op::Task(task(), TaskRequest::Pause(false)),
         "system.open" => match text(p, "target", "").trim() {
             "" => return Err("Enter a file path or URL to open.".into()),
             target => Op::Open(target.into()),
@@ -483,6 +521,20 @@ pub fn summary(kind: &str, p: &Params) -> String {
             "" => "Copy to clipboard (empty)".into(),
             t => format!("Copy \"{}\" to clipboard", truncate(t, 36)),
         },
+        "task.wait" | "task.stop" | "task.pause" | "task.resume" => {
+            let what = match kind {
+                "task.wait" => "Wait for",
+                "task.stop" => "Stop",
+                "task.pause" => "Pause",
+                _ => "Resume",
+            };
+            let limit = js_round(loose_num(p.get("timeoutMs"), 0.0));
+            let limit = if kind == "task.wait" && limit > 0.0 { format!(" · at most {}", format_ms(limit)) } else { String::new() };
+            match text(p, "task", "").trim() {
+                "" => format!("{what} all tasks{limit}"),
+                name => format!("{what} \"{}\"{limit}", truncate(name, 40)),
+            }
+        }
         "system.asset" => "Copy asset to clipboard".into(),
         _ => modules::summary(kind, p).unwrap_or_else(|| def(kind).title.into()),
     }

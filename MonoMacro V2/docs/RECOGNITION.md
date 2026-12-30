@@ -98,8 +98,9 @@ of a "Delete file" step.
 ## Model files
 
 A model lives in memory until it is closed or the run ends. Files need access to their
-folder, as described in [FILES_AND_NETWORK.md](FILES_AND_NETWORK.md). The ending
-`.mmvision` is a suggestion.
+folder, as described in [FILES_AND_NETWORK.md](FILES_AND_NETWORK.md). "Save
+recognition model" creates the file, and missing folders inside the allowed one. The
+ending `.mmvision` is a suggestion.
 
 - **With training images** a model can be trained further later. The file contains your
   screenshots, so do not share it if they show anything private.

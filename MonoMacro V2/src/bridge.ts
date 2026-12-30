@@ -1,7 +1,7 @@
 /** Implements `window.monomacro` on top of the commands in `src-tauri/src/commands.rs`. */
 import { invoke } from '@tauri-apps/api/core';
 import type { Macro, MacroStats } from '@core/types';
-import type { HotkeyEvent, MonoMacroApi, RecordState, RecordStreamEvent, RunStreamEvent, Unsubscribe } from '@shared/api';
+import type { ActiveTask, HotkeyEvent, MonoMacroApi, RecordState, RecordStreamEvent, RunStreamEvent, Unsubscribe } from '@shared/api';
 import type { RecordedStep } from '@shared/engine';
 
 /* ---- Commands ---- */
@@ -38,6 +38,7 @@ interface Batch {
   next: number;
   lost: number;
   node: string | null;
+  tasks: ActiveTask[];
   nodeVersion: number;
 }
 
@@ -67,7 +68,7 @@ const onHotkey = new Listeners<HotkeyEvent>();
 const onFlush = new Listeners<void>();
 
 let runId = '';
-let node: string | null = null;
+let active = '';
 
 function dispatch(batch: Batch): void {
   let run: RunStreamEvent[] = [];
@@ -102,10 +103,10 @@ function dispatch(batch: Batch): void {
         run.push(ev);
     }
   }
-  if (batch.node !== node) {
-    if (batch.node) run.push({ type: 'node', runId, nodeId: batch.node, phase: 'enter' });
-    else if (node) run.push({ type: 'node', runId, nodeId: node, phase: 'exit' });
-    node = batch.node;
+  const now = JSON.stringify([batch.node, batch.tasks]);
+  if (now !== active) {
+    run.push({ type: 'active', runId, nodeId: batch.node, tasks: batch.tasks });
+    active = now;
   }
   flush();
 }
@@ -178,14 +179,17 @@ const api: MonoMacroApi = {
     importMacros: () => call('files_import'),
     exportMacros: (macros) => call('files_export', { macros }),
     saveLog: (name, text) => call('files_save_log', { name, text }),
-    pickFolder: () => call('files_pick_folder')
+    pickFolder: () => call('files_pick_folder'),
+    pickApp: () => call('files_pick_app')
   },
   screen: {
-    select: (image) => call('screen_select', { image })
+    select: (image) => call('screen_select', { image }),
+    pick: () => call('screen_pick')
   },
   run: {
     start: (request) => call('run_start', { request }),
     stop: () => call('run_stop'),
+    stopTask: (id) => call('run_stop_task', { id }),
     debug: (command) => call('run_debug', { command }),
     setBreakpoints: (ids) => call('run_breakpoints', { ids }),
     getActive: () => call('run_active'),

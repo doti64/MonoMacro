@@ -14,7 +14,8 @@ operations can take and return them. Copies share their pixels.
 
 ## Capturing
 
-Only the step "Capture screen" takes pictures, at the moment it runs. Nothing is
+Only the step "Capture screen" takes pictures, at the moment it runs. [Color
+steps](COLOR.md) look at the screen too, but keep no picture. Nothing is
 captured in the editor, in dry runs (they pass on an empty image of the same size) or
 in the background.
 

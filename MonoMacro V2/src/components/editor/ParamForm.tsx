@@ -1,16 +1,19 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, SquareDashedMousePointer } from 'lucide-react';
 import { comboFromDomEvent, normalizeCombo, parseCombo } from '@core/keys';
 import type { ActionDefinition, ActionInstance, MacroAsset, ParamField, Params } from '@core/types';
-import { boxOrigin, imageNames } from '@core/actions/screen';
+import { boxOrigin, imageNames, isPoint } from '@core/actions/screen';
 import { normalizeHexColor } from '@core/conditions';
-import { bindingFor, setBinding } from '@core/project';
+import { bindingFor, sameTask, setBinding, taskNames } from '@core/project';
+import { TAGS, brokenTag, hasTags, previewText, takesTags } from '@core/tags';
+import { fileName } from '@shared/api';
 import { toast, useAppStore } from '../../stores/appStore';
 import { useEditorStore } from '../../stores/editorStore';
 import { cx } from '../../utils/format';
 import { NumberInput } from '../common/NumberInput';
 import { ConditionEditor } from './ConditionEditor';
-import { ExpressionInput, VariableSelect } from './ExpressionInput';
+import { PickOnScreen } from './PickOnScreen';
+import { ExpressionInput, VariableSelect, useScope } from './ExpressionInput';
 
 const NO_ASSETS: MacroAsset[] = [];
 
@@ -28,7 +31,7 @@ function useCommit(action: ActionInstance) {
   };
 }
 
-function CheckSwitch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+export function CheckSwitch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} className={cx('switch', checked && 'on')} onClick={() => onChange(!checked)}>
       <span className="switch-thumb" />
@@ -39,7 +42,14 @@ function CheckSwitch({ checked, onChange, label }: { checked: boolean; onChange:
 /** Field types whose value can be calculated from variables. */
 const BINDABLE = new Set<ParamField['type']>(['number', 'text', 'textarea', 'select', 'checkbox', 'key', 'color']);
 
+/** Names of the variables that the active script can use. */
+function useKnown(): ReadonlySet<string> {
+  const scope = useScope();
+  return useMemo(() => new Set(scope.map((v) => v.def.name)), [scope]);
+}
+
 function BindToggle({ field, action }: FieldProps) {
+  const known = useKnown();
   const bound = action.bindings?.[field.key] !== undefined;
   return (
     <button
@@ -48,25 +58,71 @@ function BindToggle({ field, action }: FieldProps) {
       aria-pressed={bound}
       aria-label={`Calculate ${field.label}`}
       title={bound ? 'Use a fixed value again' : 'Calculate this value with an expression, e.g. from a variable'}
-      onClick={() => useEditorStore.getState().mutate((m) => setBinding(m, action.id, field.key, bound ? null : bindingFor(action.params[field.key])))}
+      onClick={() => useEditorStore.getState().mutate((m) => setBinding(m, action.id, field.key, bound ? null : bindingFor(action.params[field.key], known)))}
     >
       f(x)
     </button>
   );
 }
 
-function FieldShell({ field, action, children, hint }: { field: ParamField; action: ActionInstance; children: React.ReactNode; hint?: React.ReactNode }) {
+function FieldShell({ field, action, children, hint, tools }: { field: ParamField; action: ActionInstance; children: React.ReactNode; hint?: React.ReactNode; tools?: React.ReactNode }) {
   return (
     <div className="param-field">
       <div className="param-label">
         <span>{field.label}</span>
         <span className="param-key">{field.key}</span>
         {BINDABLE.has(field.type) && <BindToggle field={field} action={action} />}
+        {tools}
       </div>
       {children}
       {hint && <div className="field-help">{hint}</div>}
       {!hint && field.help && <div className="field-help">{field.help}</div>}
     </div>
+  );
+}
+
+const EXAMPLES = [
+  ['upper(Weekday)', 'Functions work too: upper, lower, trim, replace, substring, split…'],
+  ['format_time("MMM d, HH:mm")', 'Date and time in your own format'],
+  ['random(1, 100)', 'A random number']
+];
+
+/** Buttons that insert a tag, plus a preview and a warning about tags that do not work. */
+function TagHelp({ text, open, insert }: { text: string; open: boolean; insert: (tag: string) => void }) {
+  const scope = useScope();
+  const known = useKnown();
+  const macro = useEditorStore((s) => s.doc?.name ?? '');
+  const broken = text.includes('${') ? brokenTag(text, known) : null;
+  const chip = (source: string, title: string) => (
+    <button
+      key={source}
+      type="button"
+      title={title}
+      onPointerDown={(e) => {
+        // Keep the focus (and the cursor position) in the field.
+        e.preventDefault();
+      }}
+      onClick={() => insert(`\${${source}}`)}
+    >
+      {source}
+    </button>
+  );
+  return (
+    <>
+      {open && (
+        <div className="expr-names tag-names">
+          {scope.filter((v) => v.def.type !== 'image').map(({ def, scope: kind }) => chip(def.name, `Value of this ${kind} variable`))}
+          {TAGS.filter((t) => !known.has(t.name)).map((t) => chip(t.name, `${t.about}, e.g. ${t.example(new Date(), macro)}`))}
+          {EXAMPLES.map(([source, title]) => chip(source, title))}
+        </div>
+      )}
+      {broken && (
+        <div className="field-help text-warn">
+          {broken.tag} is used as plain text. {broken.problem}
+        </div>
+      )}
+      {hasTags(text, known) && <div className="field-help tag-preview">Preview: {previewText(text, known, macro).slice(0, 300)}</div>}
+    </>
   );
 }
 
@@ -77,11 +133,36 @@ function TextField({ field, action }: FieldProps) {
   const value = typeof action.params[field.key] === 'string' ? (action.params[field.key] as string) : '';
   const maxLength = field.type === 'text' || field.type === 'textarea' ? field.maxLength : undefined;
   const placeholder = field.type === 'text' || field.type === 'textarea' ? field.placeholder : undefined;
+  const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  const [open, setOpen] = useState(false);
+  const tags = takesTags(action.type, field);
+
+  const insert = (tag: string): void => {
+    const el = ref.current;
+    const from = el?.selectionStart ?? value.length;
+    const to = el?.selectionEnd ?? value.length;
+    if (maxLength !== undefined && value.length - (to - from) + tag.length > maxLength) {
+      toast('error', 'The text would be too long');
+      return;
+    }
+    commit(field.key, value.slice(0, from) + tag + value.slice(to), document.activeElement !== el);
+    window.requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(from + tag.length, from + tag.length);
+    });
+  };
+  const tools = tags && (
+    <button type="button" className={cx('bind-toggle', open && 'is-on')} aria-expanded={open} aria-label={`Insert a tag into ${field.label}`} title="Insert the time, a variable or another value into this text" onClick={() => setOpen(!open)}>
+      {'${ }'}
+    </button>
+  );
+  const help = tags && <TagHelp text={value} open={open} insert={insert} />;
 
   if (field.type === 'textarea') {
     return (
-      <FieldShell field={field} action={action}>
+      <FieldShell field={field} action={action} tools={tools}>
         <textarea
+          ref={ref}
           className="textarea"
           rows={field.rows ?? 3}
           value={value}
@@ -92,12 +173,14 @@ function TextField({ field, action }: FieldProps) {
           onFocus={beginGesture}
           onBlur={endGesture}
         />
+        {help}
       </FieldShell>
     );
   }
   return (
-    <FieldShell field={field} action={action}>
+    <FieldShell field={field} action={action} tools={tools}>
       <input
+        ref={ref}
         className="input"
         type="text"
         value={value}
@@ -108,6 +191,7 @@ function TextField({ field, action }: FieldProps) {
         onFocus={beginGesture}
         onBlur={endGesture}
       />
+      {help}
     </FieldShell>
   );
 }
@@ -207,6 +291,7 @@ function ColorField({ field, action }: FieldProps) {
             endGesture();
           }}
         />
+        <PickOnScreen title="Pick the color from the screen" onPick={(pixel) => commit(field.key, pixel.color, true)} />
       </div>
     </FieldShell>
   );
@@ -318,7 +403,7 @@ function VariableField({ field, action }: FieldProps) {
   const output = field.type === 'output';
   return (
     <FieldShell field={field} action={action}>
-      <VariableSelect value={String(action.params[field.key] ?? '')} label={field.label} none={output ? 'Do not store' : 'Choose…'} newType={output ? field.valueType : 'number'} only={output ? (field.valueType === 'image' ? 'images' : 'values') : undefined} onChange={(v) => commit(field.key, v, true)} />
+      <VariableSelect value={String(action.params[field.key] ?? '')} label={field.label} none={output ? 'Do not store' : 'Choose…'} newType={output ? (field.valueTypeOf?.(action.params) ?? field.valueType) : 'number'} only={output ? (field.valueType === 'image' ? 'images' : 'values') : undefined} onChange={(v) => commit(field.key, v, true)} />
     </FieldShell>
   );
 }
@@ -350,6 +435,29 @@ function ImagesField({ field, action }: FieldProps) {
   );
 }
 
+/** One of the tasks that the macro starts, or all. */
+function TaskField({ field, action }: FieldProps) {
+  const commit = useCommit(action);
+  const doc = useEditorStore((s) => s.doc);
+  const names = useMemo(() => (doc ? taskNames(doc) : []), [doc]);
+  const value = typeof action.params[field.key] === 'string' ? (action.params[field.key] as string).trim() : '';
+  const found = names.find((n) => sameTask(n, value));
+  const missing = value !== '' && !found;
+  return (
+    <FieldShell field={field} action={action} hint={names.length === 0 ? 'The macro has no tasks yet. Select a step that runs a script or custom operation and turn on “Run as separate task”.' : undefined}>
+      <select className={cx('select', missing && 'input-invalid')} value={found ?? value} aria-label={field.label} onChange={(e) => commit(field.key, e.target.value, true)}>
+        <option value="">All tasks</option>
+        {missing && <option value={value}>{value} (missing)</option>}
+        {names.map((n) => (
+          <option key={n} value={n}>
+            {n}
+          </option>
+        ))}
+      </select>
+    </FieldShell>
+  );
+}
+
 function WebhookField({ field, action }: FieldProps) {
   const commit = useCommit(action);
   const webhooks = useAppStore((s) => s.webhooks);
@@ -367,6 +475,35 @@ function WebhookField({ field, action }: FieldProps) {
         {webhooks.map((w) => (
           <option key={w.id} value={w.id}>
             {w.name}
+          </option>
+        ))}
+      </select>
+    </FieldShell>
+  );
+}
+
+/** One of the applications that the user approved for memory access. */
+function AppField({ field, action }: FieldProps) {
+  const commit = useCommit(action);
+  const enabled = useAppStore((s) => s.settings.allowMemory);
+  const paths = useAppStore((s) => s.settings.memoryApps);
+  const names = [...new Map(paths.map((p) => [fileName(p).toLowerCase(), fileName(p)])).values()];
+  const value = typeof action.params[field.key] === 'string' ? (action.params[field.key] as string) : '';
+  const found = names.find((n) => n.toLowerCase() === value.toLowerCase());
+  const missing = value !== '' && !found;
+  const problem = !enabled ? 'Memory access is off. Turn it on under Settings > Memory access.' : missing ? `${value} is not approved on this computer. Approve it under Settings > Memory access, or choose another one.` : null;
+  return (
+    <FieldShell
+      field={field}
+      action={action}
+      hint={problem ? <span className="field-error">{problem}</span> : names.length === 0 ? 'Approve an application under Settings > Memory access first.' : 'Applications that you approved under Settings > Memory access.'}
+    >
+      <select className={cx('select', missing && 'input-invalid')} value={found ?? value} aria-label={field.label} onChange={(e) => commit(field.key, e.target.value, true)}>
+        <option value="">Choose…</option>
+        {missing && <option value={value}>{value} (not approved)</option>}
+        {names.map((n) => (
+          <option key={n} value={n}>
+            {n}
           </option>
         ))}
       </select>
@@ -426,6 +563,10 @@ function ParamFieldView({ field, action }: FieldProps) {
       return <VariableField field={field} action={action} />;
     case 'images':
       return <ImagesField field={field} action={action} />;
+    case 'task':
+      return <TaskField field={field} action={action} />;
+    case 'app':
+      return <AppField field={field} action={action} />;
     case 'webhook':
       return <WebhookField field={field} action={action} />;
     case 'expression':
@@ -436,6 +577,25 @@ function ParamFieldView({ field, action }: FieldProps) {
 }
 
 const NO_STEPS: ActionInstance[] = [];
+
+/** Fills in fields of a step at once. Also replaces expressions in them. */
+function fill(action: ActionInstance, values: Params): void {
+  useEditorStore.getState().mutate((m) => {
+    const fixed = Object.keys(values).reduce((next, key) => setBinding(next, action.id, key, null), m);
+    return { ...fixed, actions: fixed.actions.map((a) => (a.id === action.id ? { ...a, params: { ...a.params, ...values } } : a)) };
+  });
+}
+
+/** Fills in a position that the user clicks on the screen. */
+function PointOnScreen({ action }: { action: ActionInstance }) {
+  if (!isPoint(action.type)) return null;
+  return (
+    <div className="param-field">
+      <PickOnScreen label="Pick on screen" title="Click a position on the screen" onPick={({ x, y }) => fill(action, { x, y })} />
+      <div className="field-help">Click the position to fill in the values below. This window moves out of the way.</div>
+    </div>
+  );
+}
 
 /** Fills in position and size from a box that the user draws on the screen. */
 function SelectOnScreen({ action }: { action: ActionInstance }) {
@@ -448,12 +608,7 @@ function SelectOnScreen({ action }: { action: ActionInstance }) {
     setBusy(true);
     try {
       const box = await window.monomacro.screen.select(origin);
-      if (!box) return;
-      useEditorStore.getState().mutate((m) => {
-        // The drawn values also replace expressions.
-        const fixed = Object.keys(box).reduce((next, key) => setBinding(next, action.id, key, null), m);
-        return { ...fixed, actions: fixed.actions.map((a) => (a.id === action.id ? { ...a, params: { ...a.params, ...box } } : a)) };
-      });
+      if (box) fill(action, { ...box });
     } catch (err) {
       toast('error', 'Could not select on screen', err instanceof Error ? err.message : String(err));
     } finally {
@@ -485,6 +640,7 @@ export function ParamForm({ def, action }: { def: ActionDefinition; action: Acti
       {fields.map((f) => (
         <Fragment key={f.key}>
           {f.key === 'x' && <SelectOnScreen action={action} />}
+          {f.key === 'x' && <PointOnScreen action={action} />}
           <ParamFieldView field={f} action={action} />
         </Fragment>
       ))}

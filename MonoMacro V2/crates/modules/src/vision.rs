@@ -3,7 +3,7 @@
 
 use crate::files::{explain, size_text, store};
 use crate::guard::{display, Guard, Leaf};
-use crate::{one, Modules};
+use crate::{one, Cancel, Modules};
 use monomacro_core::access::Level;
 use monomacro_core::actions::LogLevel;
 use monomacro_core::engine::Fault;
@@ -12,7 +12,7 @@ use monomacro_core::modules::{Log, Part, Reply, Vision};
 use monomacro_core::picture::Picture;
 use monomacro_vision::{DetectOptions, Detection, Error, Model, Rect, Report, Settings, Sizes, View};
 use serde_json::json;
-use std::collections::HashMap;
+use std::collections::{hash_map::Entry, HashMap};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -23,20 +23,73 @@ const MAX_FILE: u64 = 600 * 1024 * 1024;
 /// Time between two progress lines in the log.
 const PROGRESS: Duration = Duration::from_secs(2);
 
-/// The models of a run by name.
+/// The models of a run by name. `None` while a step changes the model.
 #[derive(Default)]
-pub struct Models(HashMap<String, Arc<Model>>);
+pub struct Models {
+    open: parking_lot::Mutex<HashMap<String, Option<Arc<Model>>>>,
+    changed: parking_lot::Condvar,
+}
 
 impl Models {
-    fn get(&self, name: &str) -> Result<&Arc<Model>, String> {
-        self.0.get(name).ok_or_else(|| unknown(name))
+    /// Waits while another task changes the model.
+    fn with<T>(&self, name: &str, cancel: &Cancel, work: impl FnOnce(&mut HashMap<String, Option<Arc<Model>>>, Arc<Model>) -> T) -> Result<T, Fault> {
+        let mut open = self.open.lock();
+        loop {
+            let found = open.get(name).ok_or_else(|| unknown(name))?.clone();
+            if let Some(model) = found {
+                return Ok(work(&mut open, model));
+            }
+            if cancel.stopped() {
+                return Err(Fault::Stopped);
+            }
+            self.changed.wait_for(&mut open, Duration::from_millis(50));
+        }
+    }
+
+    fn get(&self, name: &str, cancel: &Cancel) -> Result<Arc<Model>, Fault> {
+        self.with(name, cancel, |_, model| model)
     }
 
     fn room(&self, name: &str) -> Result<(), String> {
-        if self.0.len() >= MAX_MODELS && !self.0.contains_key(name) {
+        let open = self.open.lock();
+        if open.len() >= MAX_MODELS && !open.contains_key(name) {
             return Err(format!("More than {MAX_MODELS} models are open. Close some that are no longer needed."));
         }
         Ok(())
+    }
+
+    fn put(&self, name: &str, model: Arc<Model>) {
+        self.open.lock().insert(name.into(), Some(model));
+        self.changed.notify_all();
+    }
+
+    /// Takes a model out to change it.
+    fn lend(self: &Arc<Self>, name: &str, cancel: &Cancel) -> Result<Lent, Fault> {
+        let model = self.with(name, cancel, |open, model| {
+            open.insert(name.into(), None);
+            model
+        })?;
+        Ok(Lent { models: self.clone(), name: name.into(), model: Some(model) })
+    }
+}
+
+/// Goes back when dropped, also when the task that needed it was stopped.
+struct Lent {
+    models: Arc<Models>,
+    name: String,
+    model: Option<Arc<Model>>,
+}
+
+impl Drop for Lent {
+    fn drop(&mut self) {
+        match self.model.take() {
+            // After a crash it may be broken.
+            Some(model) if !std::thread::panicking() => self.models.put(&self.name, model),
+            _ => {
+                self.models.open.lock().remove(&self.name);
+                self.models.changed.notify_all();
+            }
+        }
     }
 }
 
@@ -57,12 +110,12 @@ impl Modules {
         let dry = self.dry;
         match step {
             Vision::Create { flexible } => {
-                if self.models.0.contains_key(name) {
-                    return Err(format!("There is already a model \"{name}\". Close it first.").into());
-                }
                 self.models.room(name)?;
                 let sizes = if *flexible { Sizes::Flexible } else { Sizes::Same };
-                self.models.0.insert(name.into(), Arc::new(Model::new(Settings { sizes })));
+                match self.models.open.lock().entry(name.into()) {
+                    Entry::Occupied(_) => return Err(format!("There is already a model \"{name}\". Close it first.").into()),
+                    Entry::Vacant(place) => _ = place.insert(Some(Arc::new(Model::new(Settings { sizes })))),
+                }
                 Ok(Reply::new(format!("Created the model \"{name}\"")))
             }
             Vision::Add { label, part, surroundings } => {
@@ -79,7 +132,7 @@ impl Modules {
                 Ok(Reply::new(if added { format!("Added {what} to \"{name}\", which has {count} image(s) now") } else { format!("\"{name}\" already has this {what}") }))
             }
             Vision::Train if dry => {
-                self.models.get(name)?;
+                self.models.get(name, &self.cancel)?;
                 Ok(Reply::new(format!("Dry run: skipped training \"{name}\"")))
             }
             Vision::Train => {
@@ -104,7 +157,7 @@ impl Modules {
                 Ok(Reply::new(trained(name, &report)).with("result", text.as_str().into()))
             }
             Vision::Save { path, with_images, overwrite } => {
-                let (model, path, with_images, overwrite, name) = (self.models.get(name)?.clone(), path.clone(), *with_images, *overwrite, name.to_owned());
+                let (model, path, with_images, overwrite, name) = (self.models.get(name, &self.cancel)?, path.clone(), *with_images, *overwrite, name.to_owned());
                 self.apart(move |guard, cancel| {
                     let to = guard.locate(&path, if overwrite { Level::Full } else { Level::Write }, Leaf::Entry)?.named;
                     if dry {
@@ -114,6 +167,9 @@ impl Modules {
                         return Err(format!("{} already exists.", display(&to)));
                     }
                     let bytes = model.to_bytes(with_images).map_err(|e| e.to_string())?;
+                    if let Some(folder) = to.parent().filter(|f| !f.exists()) {
+                        std::fs::create_dir_all(folder).map_err(|e| explain("create", folder, &e))?;
+                    }
                     store(&to, &bytes, overwrite, cancel)?;
                     Ok(Reply::new(format!("Saved \"{name}\" ({}) to {}", size_text(bytes.len() as u64), display(&to))))
                 })
@@ -126,11 +182,11 @@ impl Modules {
                     Some(m) => format!("Opened \"{name}\" from {from}: {}", m.info().labels.join(", ")),
                     None => format!("Dry run: {from} does not exist yet"),
                 };
-                self.models.0.insert(name.into(), Arc::new(model.unwrap_or_else(|| Model::new(Settings::default()))));
+                self.models.put(name, Arc::new(model.unwrap_or_else(|| Model::new(Settings::default()))));
                 Ok(Reply::new(message))
             }
             Vision::Detect { part, labels, confidence, limit, offset } => {
-                let (model, image) = (self.models.get(name)?.clone(), one(images)?);
+                let (model, image) = (self.models.get(name, &self.cancel)?, one(images)?);
                 if dry && !model.info().trained {
                     return Ok(results(&[], *offset, format!("Dry run: \"{name}\" is not trained, so nothing was recognized")));
                 }
@@ -140,11 +196,11 @@ impl Modules {
                 Ok(results(&found, *offset, message))
             }
             Vision::Info => {
-                let text = serde_json::to_string(&self.models.get(name)?.info()).map_err(|e| e.to_string())?;
+                let text = serde_json::to_string(&self.models.get(name, &self.cancel)?.info()).map_err(|e| e.to_string())?;
                 Ok(Reply::default().with("result", text.as_str().into()))
             }
             Vision::Close => {
-                self.models.0.remove(name).ok_or_else(|| unknown(name))?;
+                self.models.with(name, &self.cancel, |open, _| open.remove(name))?;
                 Ok(Reply::new(format!("Closed the model \"{name}\"")))
             }
         }
@@ -157,15 +213,12 @@ impl Modules {
         log: Log,
         job: impl FnOnce(&mut Model, &(dyn Fn() -> bool + Sync), &(dyn Fn(LogLevel, String) + Sync)) -> Result<T, Error> + Send + 'static,
     ) -> Result<T, Fault> {
-        // Moved, not copied: training images can be large.
-        let mut model = self.models.0.remove(name).ok_or_else(|| unknown(name))?;
-        let (model, result) = self.apart_logged(log, move |_, cancel, log| {
-            let result = job(Arc::make_mut(&mut model), &|| cancel.stopped(), log).map_err(|e| e.to_string());
-            Ok((model, result))
-        })?;
-        // Also after a failure, which leaves the model as it was.
-        self.models.0.insert(name.into(), model);
-        Ok(result?)
+        // Moved, not copied: training images can be large. After a failure it is as it was.
+        let mut lent = self.models.lend(name, &self.cancel)?;
+        self.apart_logged(log, move |_, cancel, log| {
+            let model = lent.model.as_mut().ok_or("The model is gone.")?;
+            job(Arc::make_mut(model), &|| cancel.stopped(), log).map_err(|e| e.to_string())
+        })
     }
 }
 
@@ -175,6 +228,11 @@ fn load(guard: &Guard, path: &str, dry: bool) -> Result<(Option<Model>, String),
     let shown = display(&path).to_string();
     if dry && !path.exists() {
         return Ok((None, shown));
+    }
+    if let Err(e) = std::fs::metadata(&path) {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            return Err(format!("There is no model file {shown} yet. Create one first with \"Save recognition model\"."));
+        }
     }
     let failed = |e: std::io::Error| explain("read", &path, &e);
     let size = std::fs::metadata(&path).map_err(failed)?.len();

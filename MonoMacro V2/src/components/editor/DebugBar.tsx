@@ -87,6 +87,7 @@ export function DebugBar() {
           </button>
           <span className="debug-facts">
             <span>{REASONS[paused.reason]}</span>
+            {paused.task && <span title="The other tasks wait until you continue">task {paused.task}</span>}
             <span title="Instructions executed so far, including this one">#{paused.step}</span>
             {(paused.repeat > 1 || macro?.settings.repeat !== 1) && <span>repeat {paused.repeat}</span>}
             {paused.loops.map((l) => (

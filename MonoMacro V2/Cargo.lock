@@ -2507,6 +2507,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "monomacro-memory"
+version = "2.0.0"
+dependencies = [
+ "monomacro-core",
+ "parking_lot",
+ "serde_json",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "monomacro-modules"
 version = "2.0.0"
 dependencies = [
@@ -2517,6 +2527,7 @@ dependencies = [
  "futures-util",
  "image",
  "monomacro-core",
+ "monomacro-memory",
  "monomacro-vision",
  "notify",
  "parking_lot",

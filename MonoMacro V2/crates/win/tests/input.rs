@@ -98,6 +98,9 @@ fn settle() -> Vec<Seen> {
 struct Log(Arc<Mutex<Vec<String>>>);
 
 impl Output for Log {
+    fn for_task(&self, _: u64, _: &Arc<str>) -> Self {
+        Log(self.0.clone())
+    }
     fn node(&mut self, _: &Arc<str>, _: bool) {}
     fn wants_log(&mut self) -> bool {
         false

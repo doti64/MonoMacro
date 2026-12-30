@@ -1,7 +1,19 @@
 # Samples
 
-Import the `.mmacro` files in the library. All of them use
-[recognition models](../docs/RECOGNITION.md).
+Import the `.mmacro` files in the library.
+
+`farm-and-watch` shows [tasks](../docs/TASKS.md): it farms while a separate task watches the
+health bar and drinks a potion when it gets low. Set the positions, the color and the keys
+for your game, and try it as a dry run first.
+
+`click-color` uses [color steps](../docs/COLOR.md): it waits until a color appears, clicks it and
+checks that it is gone. Pick the color of your button in both "Wait for color" steps with the
+pipette, and try it as a dry run first.
+
+`read-memory` shows the optional [memory steps](../docs/MEMORY.md) with the Windows Character Map.
+Turn on memory access, approve `C:\Windows\System32\charmap.exe` and start it first.
+
+The others use [recognition models](../docs/RECOGNITION.md).
 
 | Macro | What it does |
 | --- | --- |

@@ -9,7 +9,7 @@ use monomacro_core::model::{Folder, Macro};
 use monomacro_core::modules::Area;
 use monomacro_core::store::{atomic_write, Recovery, Settings};
 use monomacro_core::templates::NewMacro;
-use monomacro_win::{screen, select};
+use monomacro_win::{pick, screen, select};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value as Json};
 use std::path::PathBuf;
@@ -248,6 +248,13 @@ pub fn files_pick_folder(window: WebviewWindow) -> Option<PathBuf> {
     window.dialog().file().set_parent(&window).set_title("Allow a folder for macros").blocking_pick_folder()?.into_path().ok()
 }
 
+/// The program file of an application, for the memory permissions.
+#[tauri::command(async)]
+pub fn files_pick_app(window: WebviewWindow) -> Option<PathBuf> {
+    let dialog = window.dialog().file().set_parent(&window).set_title("Approve an application for memory access").add_filter("Applications", &["exe"]);
+    dialog.blocking_pick_file()?.into_path().ok()
+}
+
 #[tauri::command(async)]
 pub fn files_save_log(app: AppHandle, window: WebviewWindow, name: String, text: String) -> Exported {
     if text.is_empty() {
@@ -269,6 +276,21 @@ pub enum Captured {
     Full,
     Monitor { monitor: u32 },
     Region { x: i32, y: i32, width: i32, height: i32 },
+}
+
+/// The user clicks a pixel while the window is out of the way. `None` if cancelled.
+#[tauri::command(async)]
+pub fn screen_pick(app: App, handle: AppHandle, window: WebviewWindow) -> Result<Option<Json>, String> {
+    if app.active_run().is_some() || app.record_state()["active"] == true {
+        return Err("Stop the running macro or recording first.".into());
+    }
+    let own = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+    let result = pick::pick(move || select::step_aside(own));
+    window::focus(&handle);
+    Ok(result?.map(|p| {
+        let [r, g, b] = p.rgb;
+        json!({ "x": p.x, "y": p.y, "color": format!("#{r:02x}{g:02x}{b:02x}") })
+    }))
 }
 
 /// The user draws a box while the window is out of the way. It counts from the
@@ -313,6 +335,11 @@ pub fn run_start(app: App, request: RunRequest) -> Json {
 #[tauri::command(async)]
 pub fn run_stop(app: App) {
     app.stop_run();
+}
+
+#[tauri::command(async)]
+pub fn run_stop_task(app: App, id: u64) {
+    app.stop_task(id);
 }
 
 #[tauri::command(async)]

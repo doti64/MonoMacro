@@ -15,6 +15,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 base64 = "0.22"
 serde = { version = "1", features = ["derive"] }
 monomacro-core = { path = "../core" }
+monomacro-memory = { path = "../memory" }
 monomacro-vision = { path = "../vision" }
 notify = "9.0.1"
 parking_lot = "0.12"

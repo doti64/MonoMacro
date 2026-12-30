@@ -12,6 +12,27 @@ const IMAGE_FORMATS = ['png', 'jpeg', 'webp', 'bmp'];
 const whole = (p: Params, key: string): number => Math.round(num(p, key, 0));
 const pixels = (key: string, label: string, min: number, showIf: (p: Params) => boolean): ParamField => ({ key, label, type: 'number', min, max: SIDE, step: 10, unit: 'px', integer: true, showIf });
 const position = (key: string, label: string, help?: string): ParamField => ({ key, label, type: 'number', min: -100_000, max: 100_000, step: 10, unit: 'px', integer: true, help, showIf: (p) => p.area === 'region' });
+/** Choice between all monitors, one of them or a region, in the coordinates of the mouse steps. */
+export const areaFields = (label: string): ParamField[] => [
+  {
+    key: 'area',
+    label,
+    type: 'select',
+    options: [
+      { value: 'full', label: 'All monitors' },
+      { value: 'monitor', label: 'One monitor' },
+      { value: 'region', label: 'Region' }
+    ]
+  },
+  { key: 'monitor', label: 'Monitor', type: 'number', min: 1, max: 64, step: 1, integer: true, help: '1 is the main monitor. The others follow from left to right.', showIf: (p) => p.area === 'monitor' },
+  position('x', 'Left', 'The same coordinates as in mouse steps. Monitors to the left of the main one are negative.'),
+  position('y', 'Top'),
+  pixels('width', 'Width', 0, (p) => p.area === 'region'),
+  pixels('height', 'Height', 0, (p) => p.area === 'region')
+];
+export const AREA_DEFAULTS = { area: 'full', monitor: 1, x: 0, y: 0, width: 800, height: 600 };
+export const needRegion = (p: Params): string | null => (p.area === 'region' && (whole(p, 'width') < 1 || whole(p, 'height') < 1) ? 'The region needs a width and a height.' : null);
+
 const image: ParamField = { key: 'image', label: 'Image', type: 'images', max: 1 };
 const result: ParamField = output('result', 'Store image in', 'image', 'An image variable. It keeps the image until another one is stored in it or the script ends.');
 export const quality = (key: string, help: string, showIf: (p: Params) => boolean): ParamField => ({ key: 'quality', label: 'Quality', type: 'number', min: 1, max: 100, step: 5, unit: '%', integer: true, help, showIf: (p) => showIf(p) && p[key] !== 'png' && p[key] !== 'webp' && p[key] !== 'bmp' });
@@ -37,7 +58,7 @@ const BOX = ['x', 'y', 'width', 'height'];
  */
 export function boxOrigin(action: ActionInstance, steps: ActionInstance[]): CapturedArea | null | undefined {
   if (action.params.area !== 'region' || action.bindings?.area !== undefined) return undefined;
-  if (action.type === 'screen.capture') return null;
+  if (action.type === 'screen.capture' || action.type.startsWith('color.')) return null;
   if (action.type !== 'vision.add' && action.type !== 'vision.detect') return undefined;
   const name = imageNames(action.params, 'image')[0];
   const sources = steps.filter((s) => name && Object.values(s.params).includes(name));
@@ -50,6 +71,9 @@ export function boxOrigin(action: ActionInstance, steps: ActionInstance[]): Capt
   return { area: 'full' };
 }
 
+/** Whether `x` and `y` of a step are a single point on the screen. */
+export const isPoint = (type: string): boolean => type === 'mouse.move' || type === 'mouse.click' || type === 'color.get';
+
 export const screenActions = [
   moduleAction('Screen', {
     type: 'screen.capture',
@@ -57,31 +81,17 @@ export const screenActions = [
     description: 'Take a picture of the screen, one monitor or a region for other steps.',
     icon: 'capture',
     params: [
-      {
-        key: 'area',
-        label: 'Area',
-        type: 'select',
-        options: [
-          { value: 'full', label: 'All monitors' },
-          { value: 'monitor', label: 'One monitor' },
-          { value: 'region', label: 'Region' }
-        ]
-      },
-      { key: 'monitor', label: 'Monitor', type: 'number', min: 1, max: 64, step: 1, integer: true, help: '1 is the main monitor. The others follow from left to right.', showIf: (p) => p.area === 'monitor' },
-      position('x', 'Left', 'The same coordinates as in mouse steps. Monitors to the left of the main one are negative.'),
-      position('y', 'Top'),
-      pixels('width', 'Width', 0, (p) => p.area === 'region'),
-      pixels('height', 'Height', 0, (p) => p.area === 'region'),
+      ...areaFields('Area'),
       result
     ],
-    defaults: { area: 'full', monitor: 1, x: 0, y: 0, width: 800, height: 600, result: '' },
+    defaults: { ...AREA_DEFAULTS, result: '' },
     summary: (p) =>
       p.area === 'monitor'
         ? `Capture monitor ${whole(p, 'monitor')}`
         : p.area === 'region'
           ? `Capture ${whole(p, 'width')} × ${whole(p, 'height')} at (${whole(p, 'x')}, ${whole(p, 'y')})`
           : 'Capture all monitors',
-    validate: (p) => (p.area === 'region' && (whole(p, 'width') < 1 || whole(p, 'height') < 1) ? 'The region needs a width and a height.' : null)
+    validate: needRegion
   }),
   moduleAction('Screen', {
     type: 'image.resize',

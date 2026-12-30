@@ -10,6 +10,8 @@ export interface LogLine {
   elapsedMs?: number;
   /** Label of the step that produced the line. */
   step?: string;
+  /** Name of the task; none for the main script. */
+  task?: string;
 }
 
 export interface LogMeta {
@@ -39,9 +41,10 @@ export function formatRunLog(lines: LogLine[], meta: LogMeta): string {
   for (const l of lines) {
     const elapsed = typeof l.elapsedMs === 'number' ? `+${(l.elapsedMs / 1000).toFixed(3)}s` : '';
     const step = l.step ? ` [${l.step}]` : '';
+    const task = l.task ? `(${l.task}) ` : '';
     // Continuation lines are indented so each entry stays recognisable.
     const message = l.message.replace(/\r?\n/g, '\n    ');
-    out.push(`${formatClockTime(l.time)}  ${elapsed.padStart(11)}  ${l.kind.toUpperCase().padEnd(7)}  ${message}${step}`);
+    out.push(`${formatClockTime(l.time)}  ${elapsed.padStart(11)}  ${l.kind.toUpperCase().padEnd(7)}  ${task}${message}${step}`);
   }
   return `${out.join('\n')}\n`;
 }

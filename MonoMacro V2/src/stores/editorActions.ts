@@ -1,5 +1,5 @@
 /** Composite editor actions that need confirmation dialogs or cross-component events. */
-import { assetUses, callsOf, deleteAsset, getScript, stepTitle } from '@core/project';
+import { assetUses, callsOf, deleteAsset, getScript, operationsOf, stepTitle } from '@core/project';
 import { removeNodes } from '@core/ops';
 import { confirmAction, toast, useAppStore } from './appStore';
 import { useEditorStore } from './editorStore';
@@ -11,19 +11,25 @@ export function revealNode(nodeId: string): void {
   window.setTimeout(() => window.dispatchEvent(new CustomEvent('mm:reveal-node', { detail: nodeId })), 60);
 }
 
-function usageNote(count: number): string {
-  return count === 0 ? 'It is not used by any step.' : `${count} step${count === 1 ? ' uses' : 's use'} it and will report an error until changed or removed.`;
+function usageNote(count: number, several = false): string {
+  const it = several ? 'them' : 'it';
+  return count === 0 ? `No ${several ? 'other ' : ''}step uses ${it}.` : `${count} step${count === 1 ? ' uses' : 's use'} ${it} and will report an error until changed or removed.`;
 }
 
 export function requestDeleteScript(id: string): void {
   const { doc } = useEditorStore.getState();
   const ref = doc && getScript(doc, id);
   if (!doc || !ref || ref.kind === 'entry') return;
-  const steps = ref.body.actions.length;
+  const operations = ref.kind === 'script' ? operationsOf(doc, id) : [];
+  const steps = [ref.body, ...operations].reduce((n, b) => n + b.actions.length, 0);
+  const removed = new Set([id, ...operations.map((o) => o.id)]);
+  // Calls that are removed as well do not matter.
+  const uses = [...removed].flatMap((r) => callsOf(doc, r)).filter((u) => !removed.has(u.script.info.id)).length;
+  const what = ref.kind === 'operation' ? 'custom operation' : operations.length ? `script, its ${operations.length} custom operation${operations.length === 1 ? '' : 's'}` : 'script';
   confirmAction(
     {
       title: `Delete “${ref.info.name}”?`,
-      message: `This ${ref.kind === 'operation' ? 'custom operation' : 'script'} and its ${steps} step${steps === 1 ? '' : 's'} will be removed. ${usageNote(callsOf(doc, id).length)}`,
+      message: `This ${what} and ${operations.length ? 'their' : 'its'} ${steps} step${steps === 1 ? '' : 's'} will be removed. ${usageNote(uses, operations.length > 0)}`,
       detail: 'You can undo this with Ctrl+Z.',
       confirmLabel: 'Delete',
       danger: true,

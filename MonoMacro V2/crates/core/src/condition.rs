@@ -32,6 +32,11 @@ pub fn parse_hex(input: &str) -> Option<[u8; 3]> {
     Some([part(1)?, part(3)?, part(5)?])
 }
 
+/// How far each of red, green and blue may be off with a tolerance in percent.
+pub fn channel_limit(tolerance: f64) -> u8 {
+    js_round(tolerance / 100.0 * 255.0) as u8
+}
+
 impl Condition {
     pub fn read(params: &Params) -> Condition {
         let empty = Params::new();

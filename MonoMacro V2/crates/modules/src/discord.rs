@@ -158,7 +158,7 @@ async fn post(client: &Client, url: &Url, payload: &Json, attachments: &[Attachm
 impl Net {
     pub(crate) fn discord(&mut self, mut url: Url, message: &Message, attachments: &[Attachment], log: Log) -> Result<Reply, Fault> {
         let id = &message.webhook;
-        if self.limits.invalid.get(id).is_some_and(|at| at.elapsed() < PENALTY) {
+        if self.shared.limits.lock().invalid.get(id).is_some_and(|at| at.elapsed() < PENALTY) {
             return Err("This webhook does not work, so MonoMacro waits a minute before it tries again.".into());
         }
         // Discord then reports whether the message was really created.
@@ -185,7 +185,7 @@ impl Net {
             };
             if answer.headers.get("x-ratelimit-remaining").is_some_and(|v| v == "0") {
                 if let Some(time) = answer.seconds("x-ratelimit-reset-after") {
-                    self.limits.until.insert(id.clone(), Instant::now() + time.min(MAX_WAIT));
+                    self.shared.limits.lock().until.insert(id.clone(), Instant::now() + time.min(MAX_WAIT));
                 }
             }
             match answer.status.as_u16() {
@@ -203,10 +203,10 @@ impl Net {
                     let global = answer.body["global"] == true || answer.headers.contains_key("x-ratelimit-global");
                     // A little longer, because the clocks do not match exactly.
                     let until = Instant::now() + time.max(Duration::from_millis(250)) + Duration::from_millis(50);
-                    self.limits.until.insert(if global { String::new() } else { id.clone() }, until);
+                    self.shared.limits.lock().until.insert(if global { String::new() } else { id.clone() }, until);
                 }
                 code @ (401 | 404) if code == 401 || matches!(answer.code(), 0 | 10015 | 50027) => {
-                    self.limits.invalid.insert(id.clone(), Instant::now());
+                    self.shared.limits.lock().invalid.insert(id.clone(), Instant::now());
                     return Err("Discord does not know this webhook. It was deleted, or its address is wrong. Enter it again under Settings > Discord webhooks.".into());
                 }
                 413 => return Err("The attachments are too large for this Discord server. Use JPEG, resize the image or send fewer files.".into()),
@@ -225,8 +225,11 @@ impl Net {
     /// Waits until Discord accepts messages again.
     fn respect_limits(&mut self, id: &str, log: &mut dyn FnMut(LogLevel, String)) -> Result<(), Fault> {
         let now = Instant::now();
-        self.limits.until.retain(|_, until| *until > now);
-        let until = [id, ""].iter().filter_map(|key| self.limits.until.get(*key)).max().copied();
+        let until = {
+            let mut limits = self.shared.limits.lock();
+            limits.until.retain(|_, until| *until > now);
+            [id, ""].iter().filter_map(|key| limits.until.get(*key)).max().copied()
+        };
         let Some(time) = until.map(|u| u - now) else { return Ok(()) };
         if time > Duration::from_millis(500) {
             log(LogLevel::Info, format!("Discord limits how fast messages can be sent. Waiting {}.", format_ms(time.as_millis() as f64)));

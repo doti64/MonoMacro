@@ -2,6 +2,11 @@
 import type { ComponentType, CSSProperties } from 'react';
 import {
   Activity,
+  AppWindow,
+  MemoryStick,
+  Palette,
+  Percent,
+  Pipette,
   CircleX,
   FolderOpen,
   GraduationCap,
@@ -81,7 +86,11 @@ import {
   Mouse,
   MousePointer2,
   MousePointerClick,
-  type LucideProps
+  type LucideProps,
+  Hourglass,
+  CircleStop,
+  CirclePause,
+  CirclePlay
 } from 'lucide-react';
 import type { ActionDefinition, ActionRole } from '@core/actions';
 
@@ -114,6 +123,10 @@ const ACTION_ICONS: Record<string, IconComponent> = {
   return: CornerUpLeft,
   variable: Variable,
   asset: FileImage,
+  'task-wait': Hourglass,
+  'task-stop': CircleStop,
+  'task-pause': CirclePause,
+  'task-resume': CirclePlay,
   'file-read': FileText,
   'file-write': FilePenLine,
   'file-copy': Files,
@@ -135,6 +148,10 @@ const ACTION_ICONS: Record<string, IconComponent> = {
   'image-resize': Scaling,
   'image-save': ImageDown,
   'image-load': ImageUp,
+  'color-find': Palette,
+  'color-wait': Hourglass,
+  'color-measure': Percent,
+  'color-get': Pipette,
   discord: MessagesSquare,
   'vision-create': ScanEye,
   'vision-add': ImagePlus,
@@ -144,6 +161,11 @@ const ACTION_ICONS: Record<string, IconComponent> = {
   'vision-detect': ScanSearch,
   'vision-info': Info,
   'vision-close': CircleX,
+  'memory-select': AppWindow,
+  'memory-read': MemoryStick,
+  'memory-monitor': Activity,
+  'memory-wait': Hourglass,
+  'memory-stop': CircleStop,
   unknown: CircleHelp
 };
 
@@ -179,6 +201,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   Keyboard: '#b78cff',
   Timing: '#f2b34c',
   'Control Flow': '#3fd68f',
+  Tasks: '#ff9f6b',
   Variables: '#f28fb5',
   Scripts: '#8fa8ff',
   Custom: '#e0b04c',
@@ -186,8 +209,10 @@ const CATEGORY_COLORS: Record<string, string> = {
   Files: '#d9a066',
   Network: '#6cc4ee',
   Screen: '#7fd17a',
+  Color: '#f27d9d',
   Discord: '#8b93f8',
   Recognition: '#e58fd0',
+  Memory: '#9ccc65',
   Unknown: '#ff7a6b'
 };
 
@@ -230,7 +255,7 @@ export function MacroGlyph({ icon, size = 18, color, style, ...rest }: { icon: s
   return <Component size={size} strokeWidth={1.8} style={s} {...rest} />;
 }
 
-export const CATEGORY_ORDER = ['Mouse', 'Keyboard', 'Timing', 'Control Flow', 'Variables', 'Scripts', 'Custom', 'System', 'Files', 'Network', 'Screen', 'Discord', 'Recognition'];
+export const CATEGORY_ORDER = ['Mouse', 'Keyboard', 'Timing', 'Control Flow', 'Tasks', 'Variables', 'Scripts', 'Custom', 'System', 'Files', 'Network', 'Screen', 'Color', 'Discord', 'Recognition', 'Memory'];
 
 export function categoryColor(category: string): string {
   return CATEGORY_COLORS[category] ?? '#9aa7b8';

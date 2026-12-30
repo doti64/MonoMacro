@@ -1,7 +1,9 @@
 //! Carries out the steps of the built-in modules except for the screen, see
-//! `monomacro_core::modules`. Every run has its own [`Modules`]; dropping it
-//! closes all connections and watchers.
+//! `monomacro_core::modules`. Memory steps are passed on to `monomacro_memory`.
+//! Every run has its own [`Modules`]. The tasks of a run share connections, models
+//! and opened processes; they close with the last of them.
 
+pub mod color;
 mod discord;
 mod files;
 mod guard;
@@ -19,7 +21,9 @@ use monomacro_core::actions::LogLevel;
 use monomacro_core::engine::Fault;
 use monomacro_core::expr::Value;
 use monomacro_core::modules::{Call, Log, Reply};
+use monomacro_core::modules::memory::Memory as MemoryStep;
 use monomacro_core::picture::Picture;
+use monomacro_memory::Memory;
 use net::Net;
 use std::path::Path;
 use std::sync::atomic::{AtomicI32, Ordering};
@@ -39,6 +43,16 @@ pub(crate) struct Cancel {
 }
 
 impl Cancel {
+    fn new(control: &Control) -> Arc<Cancel> {
+        let cancel = Arc::new(Cancel { flag: AtomicI32::new(0), signal: tokio::sync::watch::channel(false).0 });
+        let stop = cancel.clone();
+        control.on_stop(move || {
+            stop.flag.store(1, Ordering::Release);
+            stop.signal.send_replace(true);
+        });
+        cancel
+    }
+
     fn stopped(&self) -> bool {
         self.flag.load(Ordering::Acquire) != 0
     }
@@ -59,7 +73,7 @@ impl Cancel {
 }
 
 /// Finds the address of a webhook by its id.
-pub type FindWebhook = Box<dyn Fn(&str) -> Result<Url, String> + Send>;
+pub type FindWebhook = Box<dyn Fn(&str) -> Result<Url, String> + Send + Sync>;
 
 pub struct Modules {
     cancel: Arc<Cancel>,
@@ -67,8 +81,9 @@ pub struct Modules {
     dry: bool,
     watches: Watches,
     net: Net,
-    webhooks: FindWebhook,
-    models: vision::Models,
+    webhooks: Arc<FindWebhook>,
+    models: Arc<vision::Models>,
+    memory: Arc<Memory>,
 }
 
 enum Message<T> {
@@ -79,14 +94,17 @@ enum Message<T> {
 impl Modules {
     /// `private` is a folder that macros can never use.
     pub fn new(control: &Control, access: Access, private: &Path, webhooks: FindWebhook, dry: bool) -> Modules {
-        let cancel = Arc::new(Cancel { flag: AtomicI32::new(0), signal: tokio::sync::watch::channel(false).0 });
-        let stop = cancel.clone();
-        control.on_stop(move || {
-            stop.flag.store(1, Ordering::Release);
-            stop.signal.send_replace(true);
-        });
+        let cancel = Cancel::new(control);
+        let memory = Arc::new(Memory::new(access.memory.clone()));
         let guard = Arc::new(Guard::new(access, private));
-        Modules { net: Net::new(guard.clone(), cancel.clone()), cancel, guard, dry, watches: Watches::default(), webhooks, models: vision::Models::default() }
+        Modules { net: Net::new(guard.clone(), cancel.clone()), cancel, guard, dry, watches: Watches::default(), webhooks: Arc::new(webhooks), models: Arc::default(), memory }
+    }
+
+    /// For a task of the same run, which `control` stops.
+    pub fn for_task(&self, control: &Control) -> Modules {
+        let cancel = Cancel::new(control);
+        let (guard, webhooks, models, memory) = (self.guard.clone(), self.webhooks.clone(), self.models.clone(), self.memory.clone());
+        Modules { net: self.net.for_task(cancel.clone()), cancel, guard, dry: self.dry, watches: Watches::default(), webhooks, models, memory }
     }
 
     /// Files on a sleeping or unreachable drive can block for minutes. They
@@ -220,7 +238,17 @@ impl Modules {
                 self.net.discord(url, message, &attachments, log)
             }
             Call::Vision { model, step } => self.vision(model, step, images, log),
-            Call::Capture { .. } => Err("The screen is not available here.".into()),
+            // Reading changes nothing, so dry runs do it as well.
+            Call::Memory(step @ MemoryStep::Select { .. }) => {
+                let (memory, step) = (self.memory.clone(), step.clone());
+                // Looks at the files of the approved applications.
+                self.apart(move |_, cancel| memory.run(&step, &|| cancel.stopped()).map_err(|fault| match fault {
+                    Fault::Failed(message) => message,
+                    Fault::Stopped => "Stopped.".into(),
+                }))
+            }
+            Call::Memory(step) => self.memory.run(step, &|| self.cancel.stopped()),
+            Call::Capture { .. } | Call::Color { .. } | Call::PixelColor { .. } => Err("The screen is not available here.".into()),
             _ => {
                 let call = call.clone();
                 self.apart(move |guard, cancel| files::run(&call, guard, dry, cancel))

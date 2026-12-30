@@ -1,0 +1,233 @@
+{
+  "format": "monomacro",
+  "version": 2,
+  "app": "MonoMacro 2.0.0",
+  "exportedAt": "2026-12-29T12:00:00.000Z",
+  "macro": {
+    "id": "m_click_color",
+    "name": "Click a color",
+    "description": "Waits up to 30 seconds until a color appears on the main monitor, clicks it and checks that it is gone. Pick the color of your button in both \"Wait for color\" steps, and try it as a dry run first.",
+    "icon": "target",
+    "iconColor": "#2ee6a6",
+    "tags": [
+      "color"
+    ],
+    "folderId": null,
+    "favorite": false,
+    "createdAt": "2026-12-29T12:00:00.000Z",
+    "updatedAt": "2026-12-29T12:00:00.000Z",
+    "settings": {
+      "repeat": 1,
+      "repeatDelayMs": 0
+    },
+    "actions": [
+      {
+        "id": "c1",
+        "type": "color.wait",
+        "params": {
+          "color": "#00c853",
+          "tolerance": 10,
+          "until": "appears",
+          "area": "monitor",
+          "monitor": 1,
+          "x": 0,
+          "y": 0,
+          "width": 800,
+          "height": 600,
+          "smallest": 400,
+          "everyMs": 200,
+          "timeoutMs": 30000,
+          "pointX": "x",
+          "pointY": "y",
+          "onError": "stop",
+          "errorTo": ""
+        },
+        "enabled": true,
+        "order": 0,
+        "pos": {
+          "x": 80,
+          "y": 80
+        },
+        "groupId": null,
+        "note": "Pick the color of your button with the pipette. A smaller region is safer than the whole monitor."
+      },
+      {
+        "id": "c2",
+        "type": "mouse.click",
+        "params": {
+          "button": "left",
+          "count": 1,
+          "holdMs": 60,
+          "intervalMs": 80,
+          "moveFirst": true,
+          "x": 0,
+          "y": 0
+        },
+        "enabled": true,
+        "order": 1,
+        "pos": {
+          "x": 80,
+          "y": 220
+        },
+        "groupId": null,
+        "bindings": {
+          "x": "x",
+          "y": "y"
+        }
+      },
+      {
+        "id": "c3",
+        "type": "flow.log",
+        "params": {
+          "message": "Clicked the color at ${x}, ${y}",
+          "level": "success"
+        },
+        "enabled": true,
+        "order": 2,
+        "pos": {
+          "x": 80,
+          "y": 360
+        },
+        "groupId": null
+      },
+      {
+        "id": "c4",
+        "type": "color.wait",
+        "params": {
+          "color": "#00c853",
+          "tolerance": 10,
+          "until": "disappears",
+          "area": "monitor",
+          "monitor": 1,
+          "x": 0,
+          "y": 0,
+          "width": 800,
+          "height": 600,
+          "smallest": 400,
+          "everyMs": 200,
+          "timeoutMs": 3000,
+          "pointX": "",
+          "pointY": "",
+          "onError": "continue",
+          "errorTo": "problem"
+        },
+        "enabled": true,
+        "order": 3,
+        "pos": {
+          "x": 80,
+          "y": 500
+        },
+        "groupId": null,
+        "note": "Shows whether the click worked."
+      },
+      {
+        "id": "c5",
+        "type": "flow.if",
+        "params": {
+          "condition": {
+            "type": "expr",
+            "expression": "problem != \"\""
+          }
+        },
+        "enabled": true,
+        "order": 4,
+        "pos": {
+          "x": 80,
+          "y": 640
+        },
+        "groupId": null
+      },
+      {
+        "id": "c6",
+        "type": "flow.log",
+        "params": {
+          "message": "The button is still there. The click may have missed.",
+          "level": "warn"
+        },
+        "enabled": true,
+        "order": 5,
+        "pos": {
+          "x": 80,
+          "y": 780
+        },
+        "groupId": null
+      }
+    ],
+    "connections": [
+      {
+        "id": "c1:out",
+        "from": "c1",
+        "fromPort": "out",
+        "to": "c2"
+      },
+      {
+        "id": "c2:out",
+        "from": "c2",
+        "fromPort": "out",
+        "to": "c3"
+      },
+      {
+        "id": "c3:out",
+        "from": "c3",
+        "fromPort": "out",
+        "to": "c4"
+      },
+      {
+        "id": "c4:out",
+        "from": "c4",
+        "fromPort": "out",
+        "to": "c5"
+      },
+      {
+        "id": "c5:true",
+        "from": "c5",
+        "fromPort": "true",
+        "to": "c6"
+      }
+    ],
+    "groups": [],
+    "view": {
+      "advanced": {
+        "panX": 48,
+        "panY": 48,
+        "zoom": 1
+      }
+    },
+    "entry": {
+      "id": "main",
+      "name": "Main",
+      "description": "",
+      "inputs": [],
+      "outputs": [],
+      "variables": []
+    },
+    "scripts": [],
+    "operations": [],
+    "variables": [
+      {
+        "id": "v1",
+        "name": "x",
+        "type": "number",
+        "value": 0
+      },
+      {
+        "id": "v2",
+        "name": "y",
+        "type": "number",
+        "value": 0
+      },
+      {
+        "id": "v3",
+        "name": "problem",
+        "type": "text",
+        "value": ""
+      }
+    ],
+    "assets": [],
+    "stats": {
+      "runs": 0,
+      "lastRunAt": null,
+      "lastRunStatus": null
+    }
+  }
+}

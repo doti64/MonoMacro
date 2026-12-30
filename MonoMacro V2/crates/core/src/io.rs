@@ -33,7 +33,7 @@ fn needs_format_2(m: &Macro) -> bool {
     !(empty && e.inputs.is_empty() && e.outputs.is_empty() && e.variables.is_empty() && e.name == "Main" && e.description.is_empty())
         || m.body.actions.iter().any(|a| {
             a.bindings.is_some()
-                || ["script.", "custom.", "var.", "file.", "http.", "ws.", "screen.", "image.", "discord.", "vision."].iter().any(|p| a.kind.starts_with(p))
+                || ["script.", "custom.", "var.", "file.", "http.", "ws.", "screen.", "image.", "discord.", "vision.", "color.", "memory.", "task."].iter().any(|p| a.kind.starts_with(p))
                 || a.kind == "system.asset"
                 || a.params.get("condition").and_then(|c| c.get("type")).and_then(Json::as_str) == Some("expr")
         })
@@ -155,8 +155,16 @@ pub fn sanitize(input: &Json, version: Option<u64>) -> Result<Parsed, String> {
     let body = c.body(raw);
     let entry_raw = if has_project { object("entry") } else { &empty };
     let entry = c.info(entry_raw, DEFAULT_ENTRY_ID.into(), "Main");
-    let scripts = c.scripts(project, "scripts", "s", "Script");
-    let operations = c.scripts(project, "operations", "o", "Operation");
+    let mut scripts = c.scripts(project, "scripts", "s", "Script");
+    let mut operations = c.scripts(project, "operations", "o", "Operation");
+    for s in &mut scripts {
+        s.owner = None;
+    }
+    for o in &mut operations {
+        // Older files have no owners. Their operations go to the main script.
+        let owner = o.owner.take().filter(|id| scripts.iter().any(|s| s.info.id == *id));
+        o.owner = Some(owner.unwrap_or_else(|| entry.id.clone()));
+    }
     let mac = Macro {
         id: match str_of(raw, "id").trim() {
             "" => new_id("m"),
@@ -356,7 +364,8 @@ impl Checker {
     }
 
     fn scripts(&mut self, raw: &Raw, key: &str, prefix: &str, fallback: &str) -> Vec<Script> {
-        records(raw, key).map(|s| Script { info: self.info(s, new_id(prefix), fallback), body: self.body(s) }).collect()
+        let owner = |s: &Raw| Some(str_of(s, "owner").trim().to_owned()).filter(|o| !o.is_empty());
+        records(raw, key).map(|s| Script { info: self.info(s, new_id(prefix), fallback), body: self.body(s), owner: owner(s), keep_input: flag_of(s, "keepInput") }).collect()
     }
 
     fn info(&mut self, raw: &Raw, fresh: String, fallback: &str) -> ScriptInfo {

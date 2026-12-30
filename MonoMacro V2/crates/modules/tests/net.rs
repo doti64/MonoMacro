@@ -345,3 +345,49 @@ fn soak() {
     }
     println!("{kind}: {rounds} rounds");
 }
+
+#[test]
+fn tasks_share_connections() {
+    let port = serve_sockets();
+    let site = format!("127.0.0.1:{port}");
+    let mut b = Bench::with(&[&site], false);
+    let mut other = b.task();
+    b.ok("ws.open", json!({ "url": format!("ws://{site}/"), "connection": "a", "timeoutMs": 5000 }));
+    // Two tasks pick up messages of the same connection. None is lost and none comes twice.
+    let threads: Vec<_> = (0..2)
+        .map(|_| {
+            let mut t = b.task();
+            std::thread::spawn(move || {
+                let mut got = Vec::new();
+                while let Ok(r) = t.run("ws.receive", json!({ "connection": "a", "timeoutMs": 1500 })) {
+                    if r.failure.is_some() {
+                        break;
+                    }
+                    got.push(result(&r).parse::<u32>().unwrap());
+                }
+                got
+            })
+        })
+        .collect();
+    for i in 0..100 {
+        other.ok("ws.send", json!({ "connection": "a", "text": i.to_string() }));
+    }
+    let mut all: Vec<u32> = threads.into_iter().flat_map(|t| t.join().unwrap()).collect();
+    all.sort();
+    assert_eq!(all, (0..100).collect::<Vec<_>>());
+
+    // A task that waits learns that another one closed the connection.
+    let mut waiting = b.task();
+    let thread = std::thread::spawn(move || waiting.run("ws.receive", json!({ "connection": "a", "timeoutMs": 0 })));
+    std::thread::sleep(Duration::from_millis(100));
+    other.ok("ws.close", json!({ "connection": "a" }));
+    assert!(thread.join().unwrap().unwrap().failure.unwrap().contains("is closed"));
+
+    // Stopping one task does not affect the others.
+    b.ok("ws.open", json!({ "url": format!("ws://{site}/"), "connection": "a", "timeoutMs": 5000 }));
+    other.control.stop();
+    assert!(matches!(other.run("ws.send", json!({ "connection": "a", "text": "x" })), Err(Fault::Stopped)));
+    drop(other);
+    b.ok("ws.send", json!({ "connection": "a", "text": "still here" }));
+    assert_eq!(result(&b.ok("ws.receive", json!({ "connection": "a", "timeoutMs": 5000 }))), "still here");
+}

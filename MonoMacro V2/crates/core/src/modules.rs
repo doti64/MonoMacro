@@ -1,6 +1,9 @@
-//! The steps of the filesystem, networking, screen, Discord and recognition modules: their parameters,
+//! The steps of the filesystem, networking, screen, color, Discord and recognition modules: their parameters,
 //! checks and executable form. `crates/modules` carries them out. The
-//! editor's descriptions are in `src/core/actions/` (files, network, screen, discord, vision).
+//! editor's descriptions are in `src/core/actions/` (files, network, screen, color, discord, vision).
+//! The optional memory module has a file of its own, [`memory`].
+
+pub mod memory;
 
 use crate::actions::{action, field, int, ActionDef, Field, FieldKind, LogLevel};
 use crate::expr::Value;
@@ -32,8 +35,8 @@ const RETRIES: Field = int("retries", "Retries", 0.0, 10.0);
 const TIMEOUT: Field = int("timeoutMs", "Timeout", 100.0, 3_600_000.0);
 /// 0 = no limit.
 const PATIENCE: Field = int("timeoutMs", "Wait at most", 0.0, 86_400_000.0);
-const ON_ERROR: Field = field("onError", "If it fails", FieldKind::Select(&["stop", "continue"]));
-const ERROR_TO: Field = field("errorTo", "Store error in", FieldKind::Output);
+pub(crate) const ON_ERROR: Field = field("onError", "If it fails", FieldKind::Select(&["stop", "continue"]));
+pub(crate) const ERROR_TO: Field = field("errorTo", "Store error in", FieldKind::Output);
 const IMAGE_RESULT: Field = field("result", "Store image in", FieldKind::ImageOutput);
 const IMAGE: Field = field("image", "Image", FieldKind::Images(1));
 const FORMATS: &[&str] = &["png", "jpeg", "webp", "bmp"];
@@ -43,6 +46,20 @@ const MAX_SIDE: f64 = 32_768.0;
 const RESULT: Field = field("result", "Store result in", FieldKind::Output);
 const STATUS: Field = field("status", "Store status code in", FieldKind::Output);
 const COUNT: Field = field("count", "Store number in", FieldKind::Output);
+
+const AREAS: &[&str] = &["full", "monitor", "region"];
+const MONITOR: Field = int("monitor", "Monitor", 1.0, 64.0);
+const SEARCH_IN: Field = field("area", "Search in", FieldKind::Select(AREAS));
+/// In the coordinates of the mouse steps.
+const SCREEN_LEFT: Field = int("x", "Left", -100_000.0, 100_000.0);
+const SCREEN_TOP: Field = int("y", "Top", -100_000.0, 100_000.0);
+const SCREEN_WIDTH: Field = int("width", "Width", 0.0, MAX_SIDE);
+const SCREEN_HEIGHT: Field = int("height", "Height", 0.0, MAX_SIDE);
+const COLOR: Field = field("color", "Color", FieldKind::Color);
+const TOLERANCE: Field = int("tolerance", "Tolerance", 0.0, 100.0);
+const SMALLEST: Field = int("smallest", "Smallest spot", 1.0, 1_000_000.0);
+const POINT_X: Field = field("pointX", "Store X in", FieldKind::Output);
+const POINT_Y: Field = field("pointY", "Store Y in", FieldKind::Output);
 
 const PARTS: &[&str] = &["full", "region"];
 const MODEL: Field = field("model", "Model name", FieldKind::Text);
@@ -135,12 +152,12 @@ pub(crate) static ACTIONS: &[ActionDef] = &[
         "screen.capture",
         "Capture screen",
         &[
-            field("area", "Area", FieldKind::Select(&["full", "monitor", "region"])),
-            int("monitor", "Monitor", 1.0, 64.0),
-            int("x", "Left", -100_000.0, 100_000.0),
-            int("y", "Top", -100_000.0, 100_000.0),
-            int("width", "Width", 0.0, MAX_SIDE),
-            int("height", "Height", 0.0, MAX_SIDE),
+            field("area", "Area", FieldKind::Select(AREAS)),
+            MONITOR,
+            SCREEN_LEFT,
+            SCREEN_TOP,
+            SCREEN_WIDTH,
+            SCREEN_HEIGHT,
             IMAGE_RESULT,
             ON_ERROR,
             ERROR_TO,
@@ -199,6 +216,81 @@ pub(crate) static ACTIONS: &[ActionDef] = &[
             ERROR_TO,
         ],
     ),
+    action(
+        "color.find",
+        "Find color",
+        &[
+            COLOR,
+            TOLERANCE,
+            SEARCH_IN,
+            MONITOR,
+            SCREEN_LEFT,
+            SCREEN_TOP,
+            SCREEN_WIDTH,
+            SCREEN_HEIGHT,
+            field("pick", "If there are several spots", FieldKind::Select(&["largest", "nearest", "top", "random"])),
+            SMALLEST,
+            field("found", "Store whether it was found in", FieldKind::Output),
+            POINT_X,
+            POINT_Y,
+            COUNT,
+            field("result", "Store all spots in", FieldKind::Output),
+            ON_ERROR,
+            ERROR_TO,
+        ],
+    ),
+    action(
+        "color.wait",
+        "Wait for color",
+        &[
+            COLOR,
+            TOLERANCE,
+            field("until", "Wait until it", FieldKind::Select(&["appears", "disappears"])),
+            SEARCH_IN,
+            MONITOR,
+            SCREEN_LEFT,
+            SCREEN_TOP,
+            SCREEN_WIDTH,
+            SCREEN_HEIGHT,
+            SMALLEST,
+            int("everyMs", "Check every", 10.0, 60_000.0),
+            PATIENCE,
+            POINT_X,
+            POINT_Y,
+            ON_ERROR,
+            ERROR_TO,
+        ],
+    ),
+    action(
+        "color.measure",
+        "Measure color",
+        &[
+            COLOR,
+            TOLERANCE,
+            SEARCH_IN,
+            MONITOR,
+            SCREEN_LEFT,
+            SCREEN_TOP,
+            SCREEN_WIDTH,
+            SCREEN_HEIGHT,
+            field("percent", "Store percentage in", FieldKind::Output),
+            field("pixels", "Store number of pixels in", FieldKind::Output),
+            ON_ERROR,
+            ERROR_TO,
+        ],
+    ),
+    action(
+        "color.get",
+        "Get pixel color",
+        &[
+            field("at", "Position", FieldKind::Select(&["point", "cursor"])),
+            int("x", "X position", -100_000.0, 100_000.0),
+            int("y", "Y position", -100_000.0, 100_000.0),
+            field("result", "Store color in", FieldKind::Output),
+            ON_ERROR,
+            ERROR_TO,
+        ],
+    ),
     action("vision.create", "Create recognition model", &[MODEL, field("sizes", "Object size", FieldKind::Select(&["same", "flexible"])), ON_ERROR, ERROR_TO]),
     action(
         "vision.add",
@@ -252,7 +344,7 @@ pub(crate) static ACTIONS: &[ActionDef] = &[
 ];
 
 pub fn is_module(kind: &str) -> bool {
-    ["file.", "http.", "ws.", "screen.", "image.", "discord.", "vision."].iter().any(|p| kind.starts_with(p))
+    ["file.", "http.", "ws.", "screen.", "image.", "color.", "discord.", "vision.", "memory."].iter().any(|p| kind.starts_with(p))
 }
 
 pub(crate) fn defaults(kind: &str) -> Option<Json> {
@@ -290,6 +382,18 @@ pub(crate) fn defaults(kind: &str) -> Option<Json> {
             "embedInline": false, "embedAuthor": "", "embedFooter": "", "embedImage": true, "embedTime": false, "embedJson": "",
             "username": "", "avatarUrl": "", "mentions": false, "threadId": "", "timeoutMs": 30_000, "retries": 2, "result": ""
         }),
+        "color.find" => json!({
+            "color": "#00ff00", "tolerance": 10, "area": "full", "monitor": 1, "x": 0, "y": 0, "width": 800, "height": 600,
+            "pick": "largest", "smallest": 20, "found": "", "pointX": "", "pointY": "", "count": "", "result": ""
+        }),
+        "color.wait" => json!({
+            "color": "#00ff00", "tolerance": 10, "until": "appears", "area": "full", "monitor": 1, "x": 0, "y": 0, "width": 800, "height": 600,
+            "smallest": 20, "everyMs": 200, "timeoutMs": 0, "pointX": "", "pointY": ""
+        }),
+        "color.measure" => json!({
+            "color": "#00ff00", "tolerance": 10, "area": "full", "monitor": 1, "x": 0, "y": 0, "width": 800, "height": 600, "percent": "", "pixels": ""
+        }),
+        "color.get" => json!({ "at": "point", "x": 0, "y": 0, "result": "" }),
         "vision.create" => json!({ "model": "main", "sizes": "same" }),
         "vision.add" => json!({
             "model": "main", "image": [], "what": "object", "label": "", "area": "full", "x": 0, "y": 0, "width": 32, "height": 32, "surroundings": true
@@ -302,7 +406,7 @@ pub(crate) fn defaults(kind: &str) -> Option<Json> {
             "offsetX": 0, "offsetY": 0, "result": "", "count": "", "best": "", "bestConfidence": "", "bestX": "", "bestY": ""
         }),
         "vision.close" => json!({ "model": "main" }),
-        _ => return None,
+        _ => memory::defaults(kind)?,
     };
     value["onError"] = "stop".into();
     value["errorTo"] = "".into();
@@ -400,6 +504,32 @@ pub struct Part {
     pub height: u32,
 }
 
+/// A color and how far each of red, green and blue may be off.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shade {
+    pub rgb: [u8; 3],
+    pub limit: u8,
+}
+
+/// Which spot of a color is the best.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pick {
+    Largest,
+    /// To the mouse cursor.
+    Nearest,
+    Top,
+    Random,
+}
+
+/// What to do with a color. `smallest` is the number of pixels that a spot needs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Look {
+    Find { pick: Pick, smallest: u32 },
+    /// Until there is such a spot, or with `gone` until there is none.
+    Wait { gone: bool, smallest: u32, every: Duration, patience: Option<Duration> },
+    Measure,
+}
+
 /// Steps for a recognition model.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Vision {
@@ -455,6 +585,10 @@ pub enum Call {
     LoadImage { path: String },
     Discord(Box<Message>),
     Vision { model: String, step: Vision },
+    Color { shade: Shade, area: Area, look: Look },
+    /// Without a position at the mouse cursor.
+    PixelColor { at: Option<(i32, i32)> },
+    Memory(memory::Memory),
 }
 
 /// What a step reports back.
@@ -594,19 +728,34 @@ pub fn build(kind: &str, p: &Params) -> Result<Call, String> {
         "ws.send" => Call::Send { connection: connection()?, text: text(p, "text", "").into() },
         "ws.receive" => Call::Receive { connection: connection()?, patience: patience() },
         "ws.close" => Call::Close { connection: connection()? },
-        "screen.capture" => Call::Capture {
-            area: match text(p, "area", "") {
-                "monitor" => Area::Monitor(whole(p, "monitor", 1.0, 64.0) as u32),
-                "region" => {
-                    let (width, height) = (whole(p, "width", 0.0, MAX_SIDE) as i32, whole(p, "height", 0.0, MAX_SIDE) as i32);
-                    if width == 0 || height == 0 {
-                        return Err("The region needs a width and a height.".into());
-                    }
-                    Area::Region { x: whole(p, "x", -1e5, 1e5) as i32, y: whole(p, "y", -1e5, 1e5) as i32, width, height }
-                }
-                _ => Area::Full,
-            },
-        },
+        "screen.capture" => Call::Capture { area: area(p)? },
+        "color.get" => Call::PixelColor { at: (text(p, "at", "") != "cursor").then(|| (whole(p, "x", -1e5, 1e5) as i32, whole(p, "y", -1e5, 1e5) as i32)) },
+        "color.find" | "color.wait" | "color.measure" => {
+            let smallest = js_round(num(p, "smallest", 20.0)).clamp(1.0, 1e6) as u32;
+            let limit = crate::condition::channel_limit(js_round(num(p, "tolerance", 10.0)).clamp(0.0, 100.0));
+            Call::Color {
+                shade: Shade { rgb: crate::condition::parse_hex(text(p, "color", "")).unwrap_or([255; 3]), limit },
+                area: area(p)?,
+                look: match kind {
+                    "color.find" => Look::Find {
+                        pick: match text(p, "pick", "") {
+                            "nearest" => Pick::Nearest,
+                            "top" => Pick::Top,
+                            "random" => Pick::Random,
+                            _ => Pick::Largest,
+                        },
+                        smallest,
+                    },
+                    "color.wait" => Look::Wait {
+                        gone: text(p, "until", "") == "disappears",
+                        smallest,
+                        every: Duration::from_millis(js_round(num(p, "everyMs", 200.0)).clamp(10.0, 60_000.0) as u64),
+                        patience: patience(),
+                    },
+                    _ => Look::Measure,
+                },
+            }
+        }
         "image.resize" => {
             need_image(p)?;
             let (width, height) = (whole(p, "width", 1.0, MAX_SIDE) as u32, whole(p, "height", 1.0, MAX_SIDE) as u32);
@@ -665,12 +814,29 @@ pub fn build(kind: &str, p: &Params) -> Result<Call, String> {
             };
             Call::Vision { model, step }
         }
-        _ => return Err(format!("Action type \"{kind}\" is not installed in this version of MonoMacro.")),
+        _ => match memory::build(kind, p) {
+            Some(step) => Call::Memory(step?),
+            None => return Err(format!("Action type \"{kind}\" is not installed in this version of MonoMacro.")),
+        },
     })
 }
 
 fn whole(p: &Params, key: &str, min: f64, max: f64) -> f64 {
     js_round(num(p, key, min.max(0.0))).clamp(min, max)
+}
+
+fn area(p: &Params) -> Result<Area, String> {
+    Ok(match text(p, "area", "") {
+        "monitor" => Area::Monitor(whole(p, "monitor", 1.0, 64.0) as u32),
+        "region" => {
+            let (width, height) = (whole(p, "width", 0.0, MAX_SIDE) as i32, whole(p, "height", 0.0, MAX_SIDE) as i32);
+            if width == 0 || height == 0 {
+                return Err("The region needs a width and a height.".into());
+            }
+            Area::Region { x: whole(p, "x", -1e5, 1e5) as i32, y: whole(p, "y", -1e5, 1e5) as i32, width, height }
+        }
+        _ => Area::Full,
+    })
 }
 
 fn need_image(p: &Params) -> Result<(), String> {
@@ -824,7 +990,18 @@ pub(crate) fn summary(kind: &str, p: &Params) -> Option<String> {
     let model = || text(p, "model", "").trim();
     let image = |key: &str| texts(p, key).first().map_or("(no image)", |n| n).to_owned();
     let n = |key: &str| js_round(num(p, key, 0.0));
+    let color = || format!("{} ±{}%", crate::condition::normalize_hex(text(p, "color", "")).unwrap_or("#ffffff".into()).to_uppercase(), n("tolerance"));
+    let place = || match text(p, "area", "") {
+        "monitor" => format!("on monitor {}", n("monitor")),
+        "region" => format!("in {} × {} at ({}, {})", n("width"), n("height"), n("x"), n("y")),
+        _ => "on all monitors".into(),
+    };
     Some(match kind {
+        "color.find" => format!("Find {} {}", color(), place()),
+        "color.wait" => format!("Wait until {} {} {}", color(), if text(p, "until", "") == "disappears" { "disappears" } else { "appears" }, place()),
+        "color.measure" => format!("Measure {} {}", color(), place()),
+        "color.get" if text(p, "at", "") == "cursor" => "Get color at the mouse cursor".into(),
+        "color.get" => format!("Get color at ({}, {})", n("x"), n("y")),
         "screen.capture" => match text(p, "area", "") {
             "monitor" => format!("Capture monitor {}", n("monitor")),
             "region" => format!("Capture {} × {} at ({}, {})", n("width"), n("height"), n("x"), n("y")),
@@ -873,6 +1050,6 @@ pub(crate) fn summary(kind: &str, p: &Params) -> Option<String> {
         "ws.send" => format!("Send to \"{}\"", name()),
         "ws.receive" => format!("Wait for message on \"{}\"", name()),
         "ws.close" => format!("Close \"{}\"", name()),
-        _ => return None,
+        _ => return memory::summary(kind, p),
     })
 }

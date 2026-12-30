@@ -18,7 +18,7 @@ use reqwest::{multipart, Body, Client, Method, Response, StatusCode};
 use std::collections::HashMap;
 use std::future::Future;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::runtime::Runtime;
@@ -32,11 +32,18 @@ const CHUNK: usize = 64 * 1024;
 pub struct Net {
     guard: Arc<Guard>,
     cancel: Arc<Cancel>,
+    pub(crate) shared: Arc<Shared>,
+}
+
+/// What the tasks of a run have in common.
+#[derive(Default)]
+pub(crate) struct Shared {
     /// Started with the first request, most macros never need it.
-    runtime: Option<Runtime>,
-    pub(crate) client: Option<Client>,
-    pub(crate) limits: Limits,
-    sockets: HashMap<String, Socket>,
+    runtime: OnceLock<Runtime>,
+    starting: Mutex<()>,
+    client: Mutex<Option<Client>>,
+    pub(crate) limits: Mutex<Limits>,
+    sockets: Mutex<HashMap<String, Arc<Socket>>>,
 }
 
 /// An address without the parts that may contain secrets.
@@ -240,7 +247,11 @@ fn answer(method: &str, url: &Url, status: StatusCode, text: String, started: In
 
 impl Net {
     pub fn new(guard: Arc<Guard>, cancel: Arc<Cancel>) -> Net {
-        Net { guard, cancel, runtime: None, client: None, limits: Limits::default(), sockets: HashMap::new() }
+        Net { guard, cancel, shared: Arc::default() }
+    }
+
+    pub fn for_task(&self, cancel: Arc<Cancel>) -> Net {
+        Net { guard: self.guard.clone(), cancel, shared: self.shared.clone() }
     }
 
     /// The complete address of a target, if the macro may use it.
@@ -254,26 +265,28 @@ impl Net {
         Ok(url)
     }
 
-    fn start(&mut self) -> Result<(), String> {
-        if self.runtime.is_none() {
+    fn start(&self) -> Result<(), String> {
+        let _one_at_a_time = self.shared.starting.lock();
+        if self.shared.runtime.get().is_none() {
             let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(1).max_blocking_threads(8).thread_name("network").enable_all().build();
-            self.runtime = Some(runtime.map_err(|e| format!("Could not start the network: {e}"))?);
+            let _ = self.shared.runtime.set(runtime.map_err(|e| format!("Could not start the network: {e}"))?);
         }
         Ok(())
     }
 
-    pub(crate) fn client(&mut self) -> Result<Client, String> {
+    pub(crate) fn client(&self) -> Result<Client, String> {
         self.start()?;
-        if self.client.is_none() {
+        let mut current = self.shared.client.lock();
+        if current.is_none() {
             let client = Client::builder().redirect(reqwest::redirect::Policy::none()).referer(false).user_agent(concat!("MonoMacro/", env!("CARGO_PKG_VERSION"))).build();
-            self.client = Some(client.map_err(|e| format!("Could not start the network: {}", cause(&e)))?);
+            *current = Some(client.map_err(|e| format!("Could not start the network: {}", cause(&e)))?);
         }
-        Ok(self.client.clone().expect("just created"))
+        Ok(current.clone().expect("just created"))
     }
 
     /// Waits for `work`. Stopping the run drops it, which closes its connection.
     pub(crate) fn wait<T>(&self, work: impl Future<Output = T>) -> Result<T, Fault> {
-        let runtime = self.runtime.as_ref().ok_or("The network is not running.".to_owned())?;
+        let runtime = self.shared.runtime.get().ok_or("The network is not running.".to_owned())?;
         runtime.block_on(async {
             tokio::select! {
                 biased;
@@ -287,7 +300,7 @@ impl Net {
     pub(crate) fn pause(&mut self, failure: Failure, repeatable: bool, attempt: u32, retries: u32, log: &mut dyn FnMut(LogLevel, String)) -> Result<(), Fault> {
         if failure.temporary {
             // Proxy settings or network adapters may have changed.
-            self.client = None;
+            *self.shared.client.lock() = None;
         }
         if attempt >= retries || !failure.temporary || !(repeatable || failure.harmless) {
             return Err(failure.message.into());
@@ -364,7 +377,7 @@ impl Net {
         match self.wait(work)? {
             Ok((status, text)) => Ok(answer(method, &url, status, text, started, fail_on_status)),
             Err(failure) => {
-                self.client = None;
+                *self.shared.client.lock() = None;
                 Err(failure.message.into())
             }
         }
@@ -375,19 +388,17 @@ impl Net {
     pub fn connect(&mut self, name: &str, url: Url, target: &Target) -> Result<Reply, Fault> {
         self.start()?;
         // Opening it again replaces the old connection.
-        if self.sockets.contains_key(name) {
-            self.close(name)?;
-        }
-        if self.sockets.len() >= MAX_CONNECTIONS {
+        self.close(name)?;
+        if self.shared.sockets.lock().len() >= MAX_CONNECTIONS {
             return Err(format!("More than {MAX_CONNECTIONS} WebSocket connections are open.").into());
         }
         let socket = self.wait(async { tokio::time::timeout(target.timeout, Socket::open(&url, headers(target)?)).await.unwrap_or_else(|_| Err(timed_out(&url, target.timeout).message)) })??;
-        self.sockets.insert(name.to_owned(), socket);
+        self.shared.sockets.lock().insert(name.to_owned(), Arc::new(socket));
         Ok(Reply::new(format!("Connected \"{name}\" to {}", shown(&url))))
     }
 
-    fn socket(&self, name: &str) -> Result<&Socket, String> {
-        self.sockets.get(name).ok_or_else(|| format!("There is no open WebSocket \"{name}\"."))
+    fn socket(&self, name: &str) -> Result<Arc<Socket>, String> {
+        self.shared.sockets.lock().get(name).cloned().ok_or_else(|| format!("There is no open WebSocket \"{name}\"."))
     }
 
     pub fn send(&mut self, name: &str, text: &str) -> Result<Reply, Fault> {
@@ -417,20 +428,20 @@ impl Net {
 
     /// Closing a connection that is not open is fine.
     pub fn close(&mut self, name: &str) -> Result<Reply, Fault> {
-        let Some(socket) = self.sockets.remove(name) else { return Ok(Reply::new(format!("\"{name}\" was not open"))) };
+        let socket = self.shared.sockets.lock().remove(name);
+        let Some(socket) = socket else { return Ok(Reply::new(format!("\"{name}\" was not open"))) };
         self.wait(socket.close())?;
         Ok(Reply::new(format!("Closed \"{name}\"")))
     }
 }
 
-impl Drop for Net {
+impl Drop for Shared {
     fn drop(&mut self) {
         let Some(runtime) = self.runtime.take() else { return };
-        let sockets = std::mem::take(&mut self.sockets);
+        let sockets = std::mem::take(self.sockets.get_mut());
         if !sockets.is_empty() {
             // Say goodbye, but do not wait long for an answer.
-            let all = futures_util::future::join_all(sockets.into_values().map(Socket::close));
-            let _ = runtime.block_on(async { tokio::time::timeout(Duration::from_millis(500), all).await });
+            let _ = runtime.block_on(async { tokio::time::timeout(Duration::from_millis(500), futures_util::future::join_all(sockets.values().map(|s| s.close()))).await });
         }
         runtime.shutdown_background();
     }

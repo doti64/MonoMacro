@@ -39,11 +39,13 @@ thread_local! {
     static CLOSING: Cell<bool> = const { Cell::new(false) };
 }
 
+/// Only one window at a time can ask the user for something on the screen.
+pub(crate) static ACTIVE: Mutex<()> = Mutex::new(());
+
 /// Waits until the user has drawn a box. `None` if they cancelled.
 /// `shown` is called as soon as the screen is dimmed.
 pub fn select(shown: impl FnOnce() + Send + 'static) -> Result<Option<Place>, String> {
-    static ACTIVE: Mutex<()> = Mutex::new(());
-    let Some(_active) = ACTIVE.try_lock() else { return Err("A box is already being selected.".into()) };
+    let Some(_active) = ACTIVE.try_lock() else { return Err("Something is already being selected on the screen.".into()) };
     // Its own thread, so that no messages of others get in between.
     let thread = std::thread::Builder::new().name("select".into()).spawn(|| run(shown)).map_err(|e| e.to_string())?;
     thread.join().unwrap_or_else(|_| Err("The selection stopped unexpectedly.".into()))
@@ -62,7 +64,7 @@ pub fn step_aside(window: isize) {
     unsafe { ShowWindow(window as HWND, SW_SHOWMINNOACTIVE) };
 }
 
-fn wide(text: &str) -> Vec<u16> {
+pub(crate) fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
 }
 
@@ -205,7 +207,7 @@ unsafe fn paint(dc: HDC, width: i32, height: i32) {
     }
 }
 
-unsafe fn fill(dc: HDC, (x, y, w, h): Place, color: u32) {
+pub(crate) unsafe fn fill(dc: HDC, (x, y, w, h): Place, color: u32) {
     // SAFETY: the brush is deleted after its only use.
     unsafe {
         let brush = CreateSolidBrush(color);
@@ -215,7 +217,7 @@ unsafe fn fill(dc: HDC, (x, y, w, h): Place, color: u32) {
 }
 
 /// Black on white, which stays readable at this transparency.
-unsafe fn write(dc: HDC, place: Place, text: &str) {
+pub(crate) unsafe fn write(dc: HDC, place: Place, text: &str) {
     let mut area = RECT { left: place.0, top: place.1, right: place.0 + place.2, bottom: place.1 + place.3 };
     let (text, face) = (wide(text), wide("Segoe UI"));
     // SAFETY: the font is deselected before it is deleted.
@@ -279,6 +281,7 @@ mod tests {
 
     #[test]
     fn draws_and_cancels() {
+        let _alone = ACTIVE.lock();
         let (left, top, ..) = screen::bounds();
         let drag = |a, b| [(WM_LBUTTONDOWN, 1, a), (WM_MOUSEMOVE, 1, (50, 50)), (WM_LBUTTONUP, 0, b)];
         let want = Some((left + 10, top + 20, 101, 51));

@@ -77,6 +77,9 @@ impl Host for VirtualHost {
         self.time += time;
         if self.control.stopped() { Err(Fault::Stopped) } else { Ok(()) }
     }
+    fn local_time(&self, _: Option<f64>) -> Option<chrono::DateTime<chrono::FixedOffset>> {
+        Some(chrono::DateTime::parse_from_rfc3339("2026-12-09T15:46:03-08:00").unwrap() + self.time)
+    }
     fn random(&mut self) -> f64 {
         self.drawn += 1;
         self.random[(self.drawn - 1) % self.random.len()]
@@ -123,7 +126,7 @@ impl Host for VirtualHost {
     fn node(&mut self, id: &Arc<str>, enter: bool) {
         self.events.push(json!([if enter { "enter" } else { "exit" }, id]));
     }
-    fn log(&mut self, level: LogLevel, node: &Arc<str>, message: String) {
+    fn log(&mut self, level: LogLevel, node: Option<&Arc<str>>, message: String) {
         self.events.push(json!(["log", level.name(), node, message]));
     }
 }
@@ -145,36 +148,38 @@ pub fn run(mac: &Macro, host: &mut VirtualHost) -> RunResult {
     run_with(mac, host, None)
 }
 
-/// Builds a macro from nested steps: `[type, params]`, `["flow.if", params, then, else]`,
-/// `["flow.loop", params, body]`. Step ids are s0, s1, … in reading order.
-pub fn build(steps: Json) -> Macro {
-    fn chain(steps: &Json, actions: &mut Vec<Json>, connections: &mut Vec<Json>) -> Option<String> {
-        let mut first = None;
-        let mut link: Option<(String, &str)> = None;
-        for step in steps.as_array().unwrap() {
-            let id = format!("s{}", actions.len());
-            let kind = step[0].as_str().unwrap();
-            actions.push(json!({ "id": id, "type": kind, "params": step[1], "order": actions.len() }));
-            if let Some((from, port)) = link.take() {
-                connections.push(json!({ "from": from, "fromPort": port, "to": id }));
-            }
-            let ports: &[&str] = match kind {
-                "flow.if" => &["true", "false"],
-                "flow.loop" => &["body"],
-                _ => &[],
-            };
-            for (i, port) in ports.iter().enumerate() {
-                if let Some(to) = step.get(2 + i).and_then(|b| chain(b, actions, connections)) {
-                    connections.push(json!({ "from": id, "fromPort": port, "to": to }));
-                }
-            }
-            link = Some((id.clone(), if kind == "flow.loop" { "done" } else { "out" }));
-            first.get_or_insert(id);
+/// Nested steps as actions and connections: `[type, params]`, `["flow.if", params, then, else]`,
+/// `["flow.loop", params, body]`. Step ids are `prefix` and a number in reading order.
+pub fn chain(steps: &Json, prefix: &str, actions: &mut Vec<Json>, connections: &mut Vec<Json>) -> Option<String> {
+    let mut first = None;
+    let mut link: Option<(String, &str)> = None;
+    for step in steps.as_array().unwrap() {
+        let id = format!("{prefix}{}", actions.len());
+        let kind = step[0].as_str().unwrap();
+        actions.push(json!({ "id": id, "type": kind, "params": step[1], "order": actions.len() }));
+        if let Some((from, port)) = link.take() {
+            connections.push(json!({ "from": from, "fromPort": port, "to": id }));
         }
-        first
+        let ports: &[&str] = match kind {
+            "flow.if" => &["true", "false"],
+            "flow.loop" => &["body"],
+            _ => &[],
+        };
+        for (i, port) in ports.iter().enumerate() {
+            if let Some(to) = step.get(2 + i).and_then(|b| chain(b, prefix, actions, connections)) {
+                connections.push(json!({ "from": id, "fromPort": port, "to": to }));
+            }
+        }
+        link = Some((id.clone(), if kind == "flow.loop" { "done" } else { "out" }));
+        first.get_or_insert(id);
     }
+    first
+}
+
+/// Builds a macro from nested steps, see [`chain`]. Step ids are s0, s1, …
+pub fn build(steps: Json) -> Macro {
     let (mut actions, mut connections) = (vec![], vec![]);
-    chain(&steps, &mut actions, &mut connections);
+    chain(&steps, "s", &mut actions, &mut connections);
     let parsed = io::sanitize(&json!({ "id": "m", "name": "Test", "actions": actions, "connections": connections }), None).unwrap();
     assert_eq!(parsed.warnings, Vec::<String>::new());
     parsed.mac

@@ -9,9 +9,16 @@ import {
   callsOf,
   callTarget,
   getScript,
+  moveOperation,
+  operationsOf,
+  ownerOf,
   removeVariable,
   renameVariable,
   scriptNameError,
+  setKeepInput,
+  setTaskName,
+  startsTask,
+  taskName,
   updateScriptInfo,
   updateVariable,
   variableError,
@@ -22,13 +29,15 @@ import {
 } from '@core/project';
 import { CALL_OPERATION } from '@core/actions/script';
 import { setActionParam } from '@core/ops';
-import type { ActionInstance, Macro, MacroAsset, VariableDef, ValueType } from '@core/types';
+import type { ActionInstance, Macro, MacroAsset, MacroScript, VariableDef, ValueType } from '@core/types';
 import { decodeText } from '@core/util';
 import { requestDeleteAsset, requestDeleteScript, revealNode } from '../../stores/editorActions';
 import { useEditorStore } from '../../stores/editorStore';
+import { promptNewScript } from './projectPrompts';
 import { cx, pluralize } from '../../utils/format';
 import { InspSection } from '../common/InspSection';
 import { ExpressionInput, VariableSelect } from './ExpressionInput';
+import { CheckSwitch } from './ParamForm';
 import { formatBytes, promptRenameAsset } from './projectPrompts';
 
 /* -------------------------------------------------------------------------- */
@@ -161,6 +170,32 @@ function UsageList({ uses, empty }: { uses: Usage[]; empty: string }) {
   );
 }
 
+/** The custom operations that a script defines. */
+function OperationSection({ doc, scriptId }: { doc: Macro; scriptId: string }) {
+  const operations = operationsOf(doc, scriptId);
+  return (
+    <InspSection title="Custom operations">
+      {operations.length === 0 && <div className="field-help">Reusable steps that belong to this script. They appear together in the action library.</div>}
+      {operations.length > 0 && (
+        <div className="bp-list">
+          {operations.map((o) => (
+            <div key={o.id} className="bp-row">
+              <button type="button" className="bp-row-main" onClick={() => useEditorStore.getState().openScript(o.id)} title="Open it in the editor">
+                <span className="bp-row-title">{o.name}</span>
+                <span className="bp-row-sub">{pluralize(o.actions.length, 'step')}</span>
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      <button type="button" className="btn btn-sm" onClick={() => promptNewScript('operation', scriptId)}>
+        <Plus size={12} />
+        New custom operation
+      </button>
+    </InspSection>
+  );
+}
+
 export function ScriptPanel({ doc, scriptId }: { doc: Macro; scriptId: string }) {
   const mutateDoc = useEditorStore((s) => s.mutateDoc);
   const beginGesture = useEditorStore((s) => s.beginGesture);
@@ -172,6 +207,8 @@ export function ScriptPanel({ doc, scriptId }: { doc: Macro; scriptId: string })
   const { info, kind } = ref;
   const nameError = scriptNameError(doc, name, info.id);
   const isEntry = kind === 'entry';
+  const operation = doc.operations.find((o) => o.id === scriptId);
+  const keepInput = !!(operation ?? doc.scripts.find((s) => s.id === scriptId))?.keepInput;
 
   return (
     <div className="inspector-scroll">
@@ -207,8 +244,32 @@ export function ScriptPanel({ doc, scriptId }: { doc: Macro; scriptId: string })
             onBlur={endGesture}
           />
         </label>
+        {operation && (
+          <label className="field">
+            <span className="field-label">Belongs to</span>
+            <select className="select" value={ownerOf(doc, operation).id} onChange={(e) => mutateDoc((m) => moveOperation(m, operation.id, e.target.value))}>
+              {[doc.entry, ...doc.scripts].map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+            <span className="field-help">Only for organization: every script can use it.</span>
+          </label>
+        )}
+        {!isEntry && (
+          <div className="param-check-row">
+            <div className="param-check-text">
+              <div className="param-check-title">Keep mouse and keyboard</div>
+              <div className="field-help">Other tasks wait with clicks and keys until this is done. For steps that belong together, such as holding a key while clicking. Do not use it for something that repeats forever.</div>
+            </div>
+            <CheckSwitch checked={keepInput} label="Keep mouse and keyboard" onChange={(on) => mutateDoc((m) => setKeepInput(m, info.id, on))} />
+          </div>
+        )}
         {isEntry && <div className="field-help">The entry point: this script runs when the macro starts.</div>}
       </InspSection>
+
+      {!operation && <OperationSection doc={doc} scriptId={info.id} />}
 
       {(!isEntry || info.inputs.length > 0) && (
         <VariableSection doc={doc} scriptId={info.id} list="inputs" title="Inputs" help={isEntry ? 'The main script is not called, so inputs keep these values.' : 'Values passed in by the caller. The value here is used when the caller leaves an input empty.'} />
@@ -240,12 +301,108 @@ export function ScriptPanel({ doc, scriptId }: { doc: Macro; scriptId: string })
 /* Call step                                                                  */
 /* -------------------------------------------------------------------------- */
 
+const TASK_CHOICES = [
+  {
+    key: 'taskAgain',
+    label: 'If it is already running',
+    options: [
+      ['leave', 'Leave it running'],
+      ['restart', 'Stop it and start again'],
+      ['another', 'Start another one']
+    ]
+  },
+  {
+    key: 'taskError',
+    label: 'If it fails',
+    options: [
+      ['stop', 'Stop the macro'],
+      ['continue', 'Stop only this task']
+    ]
+  },
+  {
+    key: 'taskEnd',
+    label: 'When the main script ends',
+    options: [
+      ['finish', 'Let it finish'],
+      ['stop', 'Stop it']
+    ],
+    help: 'Choose “Stop it” for tasks that repeat forever, or the macro never ends.'
+  }
+];
+
+/** Whether and how a call runs beside the script that contains it. */
+function TaskSection({ doc, action }: { doc: Macro; action: ActionInstance }) {
+  const mutate = useEditorStore((s) => s.mutate);
+  const on = startsTask(action);
+  const own = typeof action.params.taskName === 'string' ? action.params.taskName : '';
+  const [name, setName] = useState(own);
+  useEffect(() => setName(own), [own, action.id]);
+  const set = (key: string, value: unknown): void => mutate((m) => setActionParam(m, action.id, key, value));
+
+  return (
+    <>
+      <div className="param-check-row">
+        <div className="param-check-text">
+          <div className="param-check-title">Run as separate task</div>
+          <div className="field-help">The next step starts right away while this runs at the same time.</div>
+        </div>
+        <CheckSwitch checked={on} label="Run as separate task" onChange={(v) => set('task', v)} />
+      </div>
+      {on && (
+        <>
+          <label className="param-field">
+            <span className="param-label">
+              <span>Task name</span>
+            </span>
+            <input
+              className="input"
+              value={name}
+              maxLength={MAX_NAME}
+              placeholder={taskName(doc, { ...action, params: { ...action.params, taskName: '' } })}
+              spellCheck={false}
+              aria-label="Task name"
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur();
+              }}
+              onBlur={() => {
+                setName(name.trim());
+                if (name.trim() !== own) useEditorStore.getState().mutateDoc((m) => setTaskName(m, action.id, name));
+              }}
+            />
+            <span className="field-help">Used in the run log and by the steps under Tasks. Renaming also updates those steps.</span>
+          </label>
+          {TASK_CHOICES.map(({ key, label, options, help }) => (
+            <label key={key} className="param-field">
+              <span className="param-label">
+                <span>{label}</span>
+              </span>
+              <select className="select" value={options.some(([v]) => v === action.params[key]) ? String(action.params[key]) : options[0][0]} aria-label={label} onChange={(e) => set(key, e.target.value)}>
+                {options.map(([value, text]) => (
+                  <option key={value} value={value}>
+                    {text}
+                  </option>
+                ))}
+              </select>
+              {help && <span className="field-help">{help}</span>}
+            </label>
+          ))}
+        </>
+      )}
+    </>
+  );
+}
+
 /** Target, inputs and outputs of a step that runs a script or custom operation. */
 export function CallForm({ doc, action }: { doc: Macro; action: ActionInstance }) {
   const mutate = useEditorStore((s) => s.mutate);
   const targetId = callTarget(action);
   const target = getScript(doc, targetId);
-  const choices = action.type === CALL_OPERATION ? doc.operations : doc.scripts;
+  const option = (s: MacroScript) => (
+    <option key={s.id} value={s.id}>
+      {s.name}
+    </option>
+  );
   const args = callMap(action, 'args');
   const results = callMap(action, 'results');
 
@@ -267,11 +424,12 @@ export function CallForm({ doc, action }: { doc: Macro; action: ActionInstance }
           <select className="select" value={target ? targetId : ''} aria-label="Script to run" onChange={(e) => mutate((m) => setActionParam(m, action.id, 'target', e.target.value))}>
             {!target && <option value="">Choose…</option>}
             {target?.kind === 'entry' && <option value={targetId}>{target.info.name}</option>}
-            {choices.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
+            {action.type === CALL_OPERATION
+              ? [doc.entry, ...doc.scripts].map((s) => {
+                  const own = operationsOf(doc, s.id);
+                  return own.length > 0 && <optgroup key={s.id} label={s.name}>{own.map(option)}</optgroup>;
+                })
+              : doc.scripts.map(option)}
           </select>
           <button type="button" className="btn btn-sm" disabled={!target} onClick={() => useEditorStore.getState().openScript(targetId)} title="Open it in the editor. Changes apply to every step that uses it.">
             <SquareArrowOutUpRight size={12} />
@@ -300,10 +458,12 @@ export function CallForm({ doc, action }: { doc: Macro; action: ActionInstance }
             <span>{output.name}</span>
             <span className="param-key">output · {output.type}</span>
           </div>
-          <VariableSelect value={results[output.id] ?? ''} label={`Store output ${output.name} in`} none="Do not store" onChange={(v) => setEntry('results', output.id, v, true)} />
+          <VariableSelect value={results[output.id] ?? ''} label={`Store output ${output.name} in`} none="Do not store" shared={startsTask(action)} newType={output.type} onChange={(v) => setEntry('results', output.id, v, true)} />
+          {startsTask(action) && <div className="field-help">Stored when the task is done. Only shared variables are possible.</div>}
         </div>
       ))}
       {target && target.info.inputs.length + target.info.outputs.length === 0 && <div className="field-help">It has no inputs or outputs. Open it to add some.</div>}
+      {target && <TaskSection doc={doc} action={action} />}
     </div>
   );
 }

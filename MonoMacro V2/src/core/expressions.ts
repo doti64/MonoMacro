@@ -28,7 +28,7 @@ interface Token {
 
 export const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const WORDS = new Set(['true', 'false', 'and', 'or', 'not']);
-const MAX_LENGTH = 1000;
+export const MAX_LENGTH = 1000;
 const MAX_DEPTH = 500;
 
 interface Fn {
@@ -52,9 +52,36 @@ const FUNCTIONS = new Map<string, Fn>([
   ['json', { min: 1, max: 2, usage: 'json(text, "path")' }],
   ['json_count', { min: 1, max: 2, usage: 'json_count(text, "path")' }],
   ['is_json', { min: 1, max: 1, usage: 'is_json(text)' }],
+  ['color_match', { min: 2, max: 3, usage: 'color_match(color, "#ff0000", tolerance)' }],
   ['quote', { min: 1, max: 1, usage: 'quote(text)' }],
-  ['encode', { min: 1, max: 1, usage: 'encode(text)' }]
+  ['encode', { min: 1, max: 1, usage: 'encode(text)' }],
+  ['upper', { min: 1, max: 1, usage: 'upper(text)' }],
+  ['lower', { min: 1, max: 1, usage: 'lower(text)' }],
+  ['capitalize', { min: 1, max: 1, usage: 'capitalize(text)' }],
+  ['trim', { min: 1, max: 1, usage: 'trim(text)' }],
+  ['replace', { min: 3, max: 3, usage: 'replace(text, old, new)' }],
+  ['substring', { min: 2, max: 3, usage: 'substring(text, start, length)' }],
+  ['find', { min: 2, max: 2, usage: 'find(text, part)' }],
+  ['count', { min: 2, max: 2, usage: 'count(text, part)' }],
+  ['starts_with', { min: 2, max: 2, usage: 'starts_with(text, part)' }],
+  ['ends_with', { min: 2, max: 2, usage: 'ends_with(text, part)' }],
+  ['before', { min: 2, max: 2, usage: 'before(text, part)' }],
+  ['after', { min: 2, max: 2, usage: 'after(text, part)' }],
+  ['split', { min: 3, max: 3, usage: 'split(text, separator, index)' }],
+  ['repeat', { min: 2, max: 2, usage: 'repeat(text, times)' }],
+  ['pad', { min: 2, max: 3, usage: 'pad(text, length, fill)' }],
+  ['fixed', { min: 2, max: 2, usage: 'fixed(x, decimals)' }],
+  ['if', { min: 3, max: 3, usage: 'if(condition, then, else)' }],
+  ['duration', { min: 1, max: 1, usage: 'duration(seconds)' }],
+  ['format_time', { min: 1, max: 2, usage: 'format_time("yyyy-MM-dd HH:mm", timestamp)' }],
+  ['task_running', { min: 1, max: 1, usage: 'task_running("name")' }],
+  ['tasks_running', { min: 0, max: 0, usage: 'tasks_running()' }]
 ]);
+
+/** Names of the built-in values, see tags.ts. Upper and lower case do not matter. */
+const BUILT_IN = new Set(
+  ['Time', 'Time24', 'Date', 'LongDate', 'Weekday', 'Year', 'Month', 'Day', 'Hour', 'Minute', 'Second', 'Timestamp', 'FileTime', 'StartTime', 'Elapsed', 'ElapsedSeconds', 'Macro', 'Script', 'Repeat'].map((n) => n.toLowerCase())
+);
 
 /** Names of the first functions. Macros may already have variables named like the newer ones, which works: only `name(` is a call. */
 const RESERVED = new Set([...FUNCTIONS.keys()].slice(0, 11));
@@ -226,7 +253,7 @@ function variablesOf(e: Expr, out: Set<string>): Set<string> {
 /** Syntax problems and unknown variables, or null when the expression can run. */
 export function expressionError(src: string, known: ReadonlySet<string>): string | null {
   try {
-    for (const name of variablesOf(parseExpression(src), new Set())) if (!known.has(name)) return unknownVariable(name);
+    for (const name of variablesOf(parseExpression(src), new Set())) if (!known.has(name) && !BUILT_IN.has(name.toLowerCase())) return unknownVariable(name);
     return null;
   } catch (err) {
     return err instanceof Error ? err.message : String(err);

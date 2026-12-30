@@ -1,0 +1,447 @@
+{
+  "format": "monomacro",
+  "version": 2,
+  "app": "MonoMacro 2.0.0",
+  "exportedAt": "2026-12-29T12:00:00.000Z",
+  "macro": {
+    "id": "m_farm_and_watch",
+    "name": "Farm and watch health",
+    "description": "Farms while a separate task watches the health bar and drinks a potion when it gets low. Set the position and color of the health bar in \"Watch health\", the position to click in \"Farm once\" and the potion key in \"Heal\". Try it as a dry run first.",
+    "icon": "heart-pulse",
+    "iconColor": "#ff9f6b",
+    "tags": [
+      "tasks"
+    ],
+    "folderId": null,
+    "favorite": false,
+    "createdAt": "2026-12-29T12:00:00.000Z",
+    "updatedAt": "2026-12-29T12:00:00.000Z",
+    "settings": {
+      "repeat": 1,
+      "repeatDelayMs": 0
+    },
+    "actions": [
+      {
+        "id": "m1",
+        "type": "custom.run",
+        "params": {
+          "target": "op_watch",
+          "args": {},
+          "results": {},
+          "task": true,
+          "taskName": "",
+          "taskAgain": "leave",
+          "taskError": "stop",
+          "taskEnd": "stop"
+        },
+        "enabled": true,
+        "order": 0,
+        "pos": {
+          "x": 80,
+          "y": 80
+        },
+        "groupId": null
+      },
+      {
+        "id": "m2",
+        "type": "flow.loop",
+        "params": {
+          "mode": "count",
+          "count": 10,
+          "condition": {
+            "type": "chance",
+            "chance": 50
+          },
+          "maxIterations": 100000,
+          "intervalMs": 0
+        },
+        "enabled": true,
+        "order": 1,
+        "pos": {
+          "x": 80,
+          "y": 220
+        },
+        "groupId": null
+      },
+      {
+        "id": "m3",
+        "type": "custom.run",
+        "params": {
+          "target": "op_farm",
+          "args": {},
+          "results": {}
+        },
+        "enabled": true,
+        "order": 2,
+        "pos": {
+          "x": 80,
+          "y": 360
+        },
+        "groupId": null
+      },
+      {
+        "id": "m4",
+        "type": "flow.log",
+        "params": {
+          "message": "Done after ${Elapsed}. Potions used: ${potions}",
+          "level": "success"
+        },
+        "enabled": true,
+        "order": 3,
+        "pos": {
+          "x": 80,
+          "y": 500
+        },
+        "groupId": null
+      }
+    ],
+    "connections": [
+      {
+        "id": "m1:out",
+        "from": "m1",
+        "fromPort": "out",
+        "to": "m2"
+      },
+      {
+        "id": "m2:body",
+        "from": "m2",
+        "fromPort": "body",
+        "to": "m3"
+      },
+      {
+        "id": "m2:done",
+        "from": "m2",
+        "fromPort": "done",
+        "to": "m4"
+      }
+    ],
+    "groups": [],
+    "view": {
+      "advanced": {
+        "panX": 48,
+        "panY": 48,
+        "zoom": 1
+      }
+    },
+    "entry": {
+      "id": "main",
+      "name": "Main",
+      "description": "",
+      "inputs": [],
+      "outputs": [],
+      "variables": []
+    },
+    "scripts": [],
+    "operations": [
+      {
+        "id": "op_watch",
+        "name": "Watch health",
+        "description": "Runs as a task until the main script ends.",
+        "inputs": [],
+        "outputs": [],
+        "variables": [],
+        "actions": [
+          {
+            "id": "w1",
+            "type": "flow.loop",
+            "params": {
+              "mode": "infinite",
+              "count": 3,
+              "condition": {
+                "type": "chance",
+                "chance": 50
+              },
+              "maxIterations": 100000,
+              "intervalMs": 250
+            },
+            "enabled": true,
+            "order": 0,
+            "pos": {
+              "x": 80,
+              "y": 80
+            },
+            "groupId": null
+          },
+          {
+            "id": "w2",
+            "type": "flow.if",
+            "params": {
+              "condition": {
+                "type": "pixel",
+                "x": 200,
+                "y": 60,
+                "color": "#c81e1e",
+                "tolerance": 60
+              }
+            },
+            "enabled": true,
+            "order": 1,
+            "pos": {
+              "x": 80,
+              "y": 220
+            },
+            "groupId": null,
+            "label": "Is the health bar still red here?"
+          },
+          {
+            "id": "w3",
+            "type": "custom.run",
+            "params": {
+              "target": "op_heal",
+              "args": {},
+              "results": {}
+            },
+            "enabled": true,
+            "order": 2,
+            "pos": {
+              "x": 80,
+              "y": 360
+            },
+            "groupId": null
+          }
+        ],
+        "connections": [
+          {
+            "id": "w1:body",
+            "from": "w1",
+            "fromPort": "body",
+            "to": "w2"
+          },
+          {
+            "id": "w2:false",
+            "from": "w2",
+            "fromPort": "false",
+            "to": "w3"
+          }
+        ],
+        "groups": [],
+        "view": {
+          "advanced": {
+            "panX": 48,
+            "panY": 48,
+            "zoom": 1
+          }
+        },
+        "owner": "main"
+      },
+      {
+        "id": "op_farm",
+        "name": "Farm once",
+        "description": "Clicks a target and picks up what it dropped.",
+        "inputs": [],
+        "outputs": [],
+        "variables": [],
+        "actions": [
+          {
+            "id": "f1",
+            "type": "mouse.click",
+            "params": {
+              "button": "left",
+              "count": 1,
+              "holdMs": 50,
+              "intervalMs": 80,
+              "moveFirst": true,
+              "x": 960,
+              "y": 540
+            },
+            "enabled": true,
+            "order": 0,
+            "pos": {
+              "x": 80,
+              "y": 80
+            },
+            "groupId": null
+          },
+          {
+            "id": "f2",
+            "type": "flow.wait",
+            "params": {
+              "ms": 1500,
+              "jitterMs": 200
+            },
+            "enabled": true,
+            "order": 1,
+            "pos": {
+              "x": 80,
+              "y": 220
+            },
+            "groupId": null
+          },
+          {
+            "id": "f3",
+            "type": "key.press",
+            "params": {
+              "key": "E",
+              "holdMs": 60
+            },
+            "enabled": true,
+            "order": 2,
+            "pos": {
+              "x": 80,
+              "y": 360
+            },
+            "groupId": null
+          },
+          {
+            "id": "f4",
+            "type": "flow.wait",
+            "params": {
+              "ms": 500,
+              "jitterMs": 0
+            },
+            "enabled": true,
+            "order": 3,
+            "pos": {
+              "x": 80,
+              "y": 500
+            },
+            "groupId": null
+          }
+        ],
+        "connections": [
+          {
+            "id": "f1:out",
+            "from": "f1",
+            "fromPort": "out",
+            "to": "f2"
+          },
+          {
+            "id": "f2:out",
+            "from": "f2",
+            "fromPort": "out",
+            "to": "f3"
+          },
+          {
+            "id": "f3:out",
+            "from": "f3",
+            "fromPort": "out",
+            "to": "f4"
+          }
+        ],
+        "groups": [],
+        "view": {
+          "advanced": {
+            "panX": 48,
+            "panY": 48,
+            "zoom": 1
+          }
+        },
+        "owner": "main"
+      },
+      {
+        "id": "op_heal",
+        "name": "Heal",
+        "description": "Drinks a potion and counts it.",
+        "inputs": [],
+        "outputs": [],
+        "variables": [],
+        "actions": [
+          {
+            "id": "h1",
+            "type": "key.press",
+            "params": {
+              "key": "1",
+              "holdMs": 60
+            },
+            "enabled": true,
+            "order": 0,
+            "pos": {
+              "x": 80,
+              "y": 80
+            },
+            "groupId": null
+          },
+          {
+            "id": "h2",
+            "type": "var.set",
+            "params": {
+              "name": "potions",
+              "value": "potions + 1"
+            },
+            "enabled": true,
+            "order": 1,
+            "pos": {
+              "x": 80,
+              "y": 220
+            },
+            "groupId": null
+          },
+          {
+            "id": "h3",
+            "type": "flow.log",
+            "params": {
+              "message": "Drank potion ${potions}",
+              "level": "info"
+            },
+            "enabled": true,
+            "order": 2,
+            "pos": {
+              "x": 80,
+              "y": 360
+            },
+            "groupId": null
+          },
+          {
+            "id": "h4",
+            "type": "flow.wait",
+            "params": {
+              "ms": 2000,
+              "jitterMs": 0
+            },
+            "enabled": true,
+            "order": 3,
+            "pos": {
+              "x": 80,
+              "y": 500
+            },
+            "groupId": null,
+            "note": "The potion needs a moment before the bar is red again."
+          }
+        ],
+        "connections": [
+          {
+            "id": "h1:out",
+            "from": "h1",
+            "fromPort": "out",
+            "to": "h2"
+          },
+          {
+            "id": "h2:out",
+            "from": "h2",
+            "fromPort": "out",
+            "to": "h3"
+          },
+          {
+            "id": "h3:out",
+            "from": "h3",
+            "fromPort": "out",
+            "to": "h4"
+          }
+        ],
+        "groups": [],
+        "view": {
+          "advanced": {
+            "panX": 48,
+            "panY": 48,
+            "zoom": 1
+          }
+        },
+        "owner": "main"
+      }
+    ],
+    "variables": [
+      {
+        "id": "v_potions",
+        "name": "potions",
+        "type": "number",
+        "value": 0
+      }
+    ],
+    "assets": [],
+    "stats": {
+      "runs": 0,
+      "lastRunAt": null,
+      "lastRunStatus": null
+    }
+  }
+}

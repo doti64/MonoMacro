@@ -47,6 +47,8 @@ export interface PauseInfo {
   /** Ids of the scripts being executed, main script first. */
   calls: string[];
   reason: PauseReason;
+  /** Name of the task that the step belongs to, if it is not the main script. */
+  task?: string;
   /** Variables visible to the step. */
   variables: VariableSnapshot[];
 }

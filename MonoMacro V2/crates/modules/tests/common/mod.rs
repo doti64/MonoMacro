@@ -49,12 +49,19 @@ impl Bench {
         }
         std::fs::create_dir_all(dir.join("full/app")).unwrap();
         std::fs::create_dir_all(dir.join("outside")).unwrap();
-        let access = Access { all_files, folders, sites: sites.iter().map(|s| s.to_string()).collect() };
+        let access = Access { all_files, folders, sites: sites.iter().map(|s| s.to_string()).collect(), ..Default::default() };
         let control = Arc::new(Control::default());
         let hooks: Arc<Mutex<HashMap<String, Url>>> = Arc::default();
         let find = hooks.clone();
         let modules = Modules::new(&control, access, &dir.join("full/app"), Box::new(move |id| find.lock().unwrap().get(id).cloned().ok_or("not set up".into())), dry);
         Bench { dir, control, modules, log: Vec::new(), hooks, images: Vec::new() }
+    }
+
+    /// A task of the same run. Has no files of its own.
+    pub fn task(&self) -> Bench {
+        let control = Arc::new(Control::default());
+        let modules = self.modules.for_task(&control);
+        Bench { dir: self.dir.join("none"), control, modules, log: Vec::new(), hooks: self.hooks.clone(), images: Vec::new() }
     }
 
     pub fn path(&self, name: &str) -> PathBuf {

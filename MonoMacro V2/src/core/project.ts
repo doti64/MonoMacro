@@ -9,6 +9,7 @@
  */
 import { CALL_OPERATION, CALL_SCRIPT } from './actions/script';
 import { literalExpression, renameInExpression, variableNameError } from './expressions';
+import { renameInText, takesTags, textExpression } from './tags';
 import { getDef } from './flow';
 import { newId } from './ids';
 import { createAction } from './ops';
@@ -43,12 +44,23 @@ export interface ScriptRef {
   body: ScriptBody;
 }
 
-/** Main script first, then scripts, then custom operations. */
+/** The script that defines a custom operation. */
+export function ownerOf(macro: Macro, operation: MacroScript): ScriptInfo {
+  return macro.scripts.find((s) => s.id === operation.owner) ?? macro.entry;
+}
+
+/** The custom operations that a script defines. */
+export function operationsOf(macro: Macro, scriptId: string): MacroScript[] {
+  return macro.operations.filter((o) => ownerOf(macro, o).id === scriptId);
+}
+
+/** Main script first, then the others. Every script is followed by its custom operations. */
 export function listScripts(macro: Macro): ScriptRef[] {
+  const own = (id: string): ScriptRef[] => operationsOf(macro, id).map((s) => ({ kind: 'operation', info: s, body: s }));
   return [
     { kind: 'entry', info: macro.entry, body: macro },
-    ...macro.scripts.map((s): ScriptRef => ({ kind: 'script', info: s, body: s })),
-    ...macro.operations.map((s): ScriptRef => ({ kind: 'operation', info: s, body: s }))
+    ...own(macro.entry.id),
+    ...macro.scripts.flatMap((s): ScriptRef[] => [{ kind: 'script', info: s, body: s }, ...own(s.id)])
   ];
 }
 
@@ -94,8 +106,20 @@ export function commitScript(macro: Macro, id: string, focused: Macro): Macro {
 }
 
 export function updateScriptInfo(macro: Macro, id: string, patch: Partial<Omit<ScriptInfo, 'id'>>): Macro {
+  const before = getScript(macro, id)?.info.name;
+  if (patch.name && before && before !== patch.name) macro = renameTask(macro, before, patch.name, (a) => !ownTaskName(a) && callTarget(a) === id);
   if (id === macro.entry.id) return { ...macro, entry: { ...macro.entry, ...patch } };
   const put = (s: MacroScript): MacroScript => (s.id === id ? { ...s, ...patch } : s);
+  return { ...macro, scripts: macro.scripts.map(put), operations: macro.operations.map(put) };
+}
+
+/** Whether other tasks have to wait with mouse and keyboard while a script or operation runs. */
+export function setKeepInput(macro: Macro, id: string, on: boolean): Macro {
+  const put = (s: MacroScript): MacroScript => {
+    if (s.id !== id || !!s.keepInput === on) return s;
+    const { keepInput: _, ...rest } = s;
+    return on ? { ...rest, keepInput: true } : rest;
+  };
   return { ...macro, scripts: macro.scripts.map(put), operations: macro.operations.map(put) };
 }
 
@@ -123,22 +147,48 @@ export function scriptNameError(macro: Macro, name: string, exceptId?: string): 
   return null;
 }
 
-export function addScript(macro: Macro, kind: 'script' | 'operation', name?: string): { macro: Macro; id: string } {
+/** `owner` is the script that a custom operation goes to; default: the main script. */
+export function addScript(macro: Macro, kind: 'script' | 'operation', name?: string, owner = macro.entry.id): { macro: Macro; id: string } {
   const isScript = kind === 'script';
   const id = newId(isScript ? 's' : 'o');
   const clean = uniqueName(name?.trim().slice(0, MAX_NAME) || (isScript ? 'Script' : 'Operation'), scriptNames(macro));
   const script: MacroScript = { ...emptyScriptInfo(id, clean), ...emptyBody() };
-  return { macro: isScript ? { ...macro, scripts: [...macro.scripts, script] } : { ...macro, operations: [...macro.operations, script] }, id };
+  return { macro: isScript ? { ...macro, scripts: [...macro.scripts, script] } : { ...macro, operations: [...macro.operations, { ...script, owner }] }, id };
 }
 
+/** Copies a script together with its custom operations. Calls between them lead to the copies. */
 export function duplicateScript(macro: Macro, id: string): { macro: Macro; id: string } {
   const ref = getScript(macro, id);
   if (!ref) return { macro, id };
-  const { macro: next, id: copyId } = addScript(macro, ref.kind === 'operation' ? 'operation' : 'script', `${ref.info.name} copy`);
+  const operation = macro.operations.find((o) => o.id === id);
+  if (operation) return copyOne(macro, ref, ownerOf(macro, operation).id);
+  const copies = new Map<string, string>();
+  const first = copyOne(macro, ref);
+  copies.set(id, first.id);
+  let next = first.macro;
+  for (const o of operationsOf(macro, id)) {
+    const res = copyOne(next, { kind: 'operation', info: o, body: o }, first.id);
+    copies.set(o.id, res.id);
+    next = res.macro;
+  }
+  for (const copyId of copies.values()) {
+    const focused = focusScript(next, copyId);
+    const actions = focused.actions.map((a) => {
+      const target = isCall(a) && copies.get(callTarget(a));
+      return target ? { ...a, params: { ...a.params, target } } : a;
+    });
+    next = commitScript(next, copyId, { ...focused, actions });
+  }
+  return { macro: next, id: first.id };
+}
+
+function copyOne(macro: Macro, ref: ScriptRef, owner?: string): { macro: Macro; id: string } {
+  const { macro: next, id: copyId } = addScript(macro, ref.kind === 'operation' ? 'operation' : 'script', `${ref.info.name} copy`, owner);
   const ids = new Map(ref.body.actions.map((a) => [a.id, newId('a')]));
   const groupIds = new Map(ref.body.groups.map((g) => [g.id, newId('g')]));
   const { description, inputs, outputs, variables } = structuredClone(ref.info);
-  const copied = updateScriptInfo(next, copyId, { description, inputs, outputs, variables });
+  const original = [...macro.scripts, ...macro.operations].find((s) => s.id === ref.info.id);
+  const copied = setKeepInput(updateScriptInfo(next, copyId, { description, inputs, outputs, variables }), copyId, !!original?.keepInput);
   const body = {
     actions: ref.body.actions.map((a) => ({ ...structuredClone(a), id: ids.get(a.id) as string, groupId: a.groupId ? (groupIds.get(a.groupId) ?? null) : null })),
     connections: ref.body.connections.map((c) => {
@@ -151,32 +201,44 @@ export function duplicateScript(macro: Macro, id: string): { macro: Macro; id: s
   return { macro: commitScript(copied, copyId, { ...focusScript(copied, copyId), ...body }), id: copyId };
 }
 
-/** Removes a script or custom operation. The main script always stays. Calls to it are kept and reported as errors. */
+/** Moves a custom operation to another script. Calls to it keep working. */
+export function moveOperation(macro: Macro, id: string, owner: string): Macro {
+  const operation = macro.operations.find((o) => o.id === id);
+  if (!operation || ownerOf(macro, operation).id === owner) return macro;
+  return { ...macro, operations: [...macro.operations.filter((o) => o.id !== id), { ...operation, owner }] };
+}
+
+/** Removes a custom operation, or a script with its custom operations. The main script always stays. Calls to them are kept and reported as errors. */
 export function deleteScript(macro: Macro, id: string): Macro {
   if (id === macro.entry.id) return macro;
-  return { ...macro, scripts: macro.scripts.filter((s) => s.id !== id), operations: macro.operations.filter((s) => s.id !== id) };
+  return { ...macro, scripts: macro.scripts.filter((s) => s.id !== id), operations: macro.operations.filter((s) => s.id !== id && s.owner !== id) };
 }
 
 /** Makes a script the entry point; the previous main script takes its place in the list. */
 export function setEntryScript(macro: Macro, id: string): Macro {
   const index = macro.scripts.findIndex((s) => s.id === id);
   if (index < 0) return macro;
-  const { actions, connections, groups, view, ...info } = macro.scripts[index];
+  const { actions, connections, groups, view, keepInput: _, ...info } = macro.scripts[index];
   const previous: MacroScript = { ...macro.entry, actions: macro.actions, connections: macro.connections, groups: macro.groups, view: macro.view };
   return { ...macro, entry: info, actions, connections, groups, view, scripts: macro.scripts.map((s, i) => (i === index ? previous : s)) };
 }
 
-function shift<T extends { id: string }>(list: T[], id: string, delta: -1 | 1): T[] {
+/** Swaps an item with the next one before or after it for which `same` is true. */
+function shift<T extends { id: string }>(list: T[], id: string, delta: -1 | 1, same: (a: T, b: T) => boolean = () => true): T[] {
   const i = list.findIndex((x) => x.id === id);
-  if (i < 0 || !list[i + delta]) return list;
+  if (i < 0) return list;
+  let j = i + delta;
+  while (list[j] && !same(list[i], list[j])) j += delta;
+  if (!list[j]) return list;
   const next = [...list];
-  [next[i], next[i + delta]] = [next[i + delta], next[i]];
+  [next[i], next[j]] = [next[j], next[i]];
   return next;
 }
 
-/** Moves a script, custom operation or asset up or down within its section. */
+/** Moves a script or asset up or down within its section, or a custom operation within its script. */
 export function moveItem(macro: Macro, id: string, delta: -1 | 1): Macro {
-  return { ...macro, scripts: shift(macro.scripts, id, delta), operations: shift(macro.operations, id, delta), assets: shift(macro.assets, id, delta) };
+  const sameOwner = (a: MacroScript, b: MacroScript): boolean => ownerOf(macro, a).id === ownerOf(macro, b).id;
+  return { ...macro, scripts: shift(macro.scripts, id, delta), operations: shift(macro.operations, id, delta, sameOwner), assets: shift(macro.assets, id, delta) };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -211,6 +273,72 @@ export function createStep(spec: string): ActionInstance {
   return action;
 }
 
+/* ---- Tasks ---- */
+
+/** Whether a call starts a task instead of waiting until it is done. */
+export function startsTask(action: ActionInstance): boolean {
+  return isCall(action) && action.params.task === true;
+}
+
+function ownTaskName(action: ActionInstance): string {
+  return toStr(action.params.taskName, '').trim();
+}
+
+/** Name of the task that a call starts: its own or that of the script. */
+export function taskName(macro: Macro, action: ActionInstance): string {
+  return ownTaskName(action) || (getScript(macro, callTarget(action))?.info.name ?? '');
+}
+
+export function sameTask(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/** Names of all tasks that the macro can start. */
+export function taskNames(macro: Macro): string[] {
+  const names: string[] = [];
+  for (const { body } of listScripts(macro)) {
+    for (const a of body.actions) {
+      if (!a.enabled || !startsTask(a)) continue;
+      const name = taskName(macro, a);
+      if (name && !names.some((n) => sameTask(n, name))) names.push(name);
+    }
+  }
+  return names;
+}
+
+function mapActions(macro: Macro, change: (a: ActionInstance) => ActionInstance): Macro {
+  const body = <T extends ScriptBody>(s: T): T => ({ ...s, actions: s.actions.map(change) });
+  return { ...body(macro), scripts: macro.scripts.map(body), operations: macro.operations.map(body) };
+}
+
+/** Updates the steps and conditions that refer to a task, unless calls other than `renamed` still start one with the old name. */
+function renameTask(macro: Macro, from: string, to: string, renamed: (a: ActionInstance) => boolean): Macro {
+  const starts = listScripts(macro).flatMap((s) => s.body.actions.filter((a) => startsTask(a) && sameTask(taskName(macro, a), from)));
+  if (sameTask(from, to) || starts.length === 0 || !starts.every(renamed)) return macro;
+  const quoted = JSON.stringify(to);
+  const condition = (text: string): string =>
+    text.replace(/(task_running\(\s*)("[^"\\]*"|'[^'\\]*')/g, (all, start: string, name: string) => (sameTask(name.slice(1, -1), from) ? start + quoted : all));
+  const inside = (value: unknown): unknown => {
+    if (typeof value === 'string') return condition(value);
+    if (Array.isArray(value)) return value.map(inside);
+    return isRecord(value) ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, inside(v)])) : value;
+  };
+  return mapActions(macro, (a) => {
+    const params = inside(a.params) as ActionInstance['params'];
+    const names = getDef(a.type).params.some((f) => f.type === 'task') && sameTask(toStr(params.task, ''), from);
+    return { ...a, params: names ? { ...params, task: to } : params, ...(a.bindings ? { bindings: mapValues(a.bindings, condition) } : {}) };
+  });
+}
+
+/** Names the task that a call starts. Empty: like the script. */
+export function setTaskName(macro: Macro, actionId: string, name: string): Macro {
+  const action = findSteps(macro, (a) => a.id === actionId)[0]?.action;
+  if (!action || ownTaskName(action) === name.trim()) return macro;
+  const next = { ...action, params: { ...action.params, taskName: name.trim() } };
+  const updated = renameTask(macro, taskName(macro, action), taskName(macro, next), (a) => a.id === actionId);
+  return mapActions(updated, (a) => (a.id === actionId ? { ...a, params: { ...a.params, taskName: name.trim() } } : a));
+}
+
 /** Path of names from `fromId` to `toId` through enabled calls, or null when it is not reachable. */
 function callPath(macro: Macro, fromId: string, toId: string): string[] | null {
   const seen = new Set<string>();
@@ -221,7 +349,8 @@ function callPath(macro: Macro, fromId: string, toId: string): string[] | null {
     if (seen.has(id)) return null;
     seen.add(id);
     for (const a of ref.body.actions) {
-      if (!a.enabled || !isCall(a)) continue;
+      // A task begins anew, so it cannot recurse.
+      if (!a.enabled || !isCall(a) || startsTask(a)) continue;
       const rest = visit(callTarget(a));
       if (rest) return [ref.info.name, ...rest];
     }
@@ -363,6 +492,7 @@ function renameInAction(action: ActionInstance, from: string, to: string): Actio
   for (const field of getDef(action.type).params) {
     const v = params[field.key];
     if (field.type === 'expression' && typeof v === 'string') params[field.key] = expr(v);
+    else if (takesTags(action.type, field) && typeof v === 'string') params[field.key] = renameInText(v, from, to);
     else if (field.type === 'images' && Array.isArray(v)) params[field.key] = v.map((name) => (typeof name === 'string' ? variable(name) : name));
     else if ((field.type === 'variable' || field.type === 'output') && typeof v === 'string') params[field.key] = variable(v);
     else if (field.type === 'condition' && isRecord(v) && typeof v.expression === 'string') params[field.key] = { ...v, expression: expr(v.expression) };
@@ -390,8 +520,9 @@ export function setBinding(macro: Macro, actionId: string, key: string, source: 
 }
 
 /** Starting expression for a parameter that becomes computed: its current value. */
-export function bindingFor(value: unknown): string {
-  return typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean' ? literalExpression(value) : '0';
+export function bindingFor(value: unknown, known: ReadonlySet<string> = new Set()): string {
+  if (typeof value === 'string') return textExpression(value, known);
+  return typeof value === 'number' || typeof value === 'boolean' ? literalExpression(value) : '0';
 }
 
 /* -------------------------------------------------------------------------- */
@@ -464,7 +595,7 @@ export function stepDef(macro: Macro, action: ActionInstance): ActionDefinition 
       ...def,
       title: target.name,
       description: target.description || def.description,
-      summary: () => truncate(`${def.title}${given ? ` · ${given}` : ''}${taken ? ` → ${taken}` : ''}`, 160)
+      summary: () => truncate(`${startsTask(action) ? `Separate task${ownTaskName(action) ? ` "${ownTaskName(action)}"` : ''}` : def.title}${given ? ` · ${given}` : ''}${taken ? ` → ${taken}` : ''}`, 160)
     };
   }
   if (action.type === 'system.asset') {

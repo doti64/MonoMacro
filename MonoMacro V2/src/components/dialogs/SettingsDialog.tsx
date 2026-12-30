@@ -5,6 +5,7 @@ import { cx } from '../../utils/format';
 import { Modal } from '../common/Modal';
 import { Switch } from '../common/Switch';
 import { AccessSettings } from './AccessSettings';
+import { MemorySettings } from './MemorySettings';
 import { WebhookSettings } from './WebhookSettings';
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -160,6 +161,7 @@ export function SettingsDialog() {
 
         <AccessSettings />
         <WebhookSettings />
+        <MemorySettings />
 
         <section className="settings-section">
           <div className="settings-head">

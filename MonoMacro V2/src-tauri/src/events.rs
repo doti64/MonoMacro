@@ -4,10 +4,11 @@
 //! the UI, a UI that hangs or was closed costs no memory, and one that was
 //! reloaded can pick up a run where it is.
 
+use monomacro_core::tasks::{TaskInfo, MAIN};
 use parking_lot::Mutex;
 use serde::Serialize;
 use serde_json::{json, Value as Json};
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Notify;
@@ -27,8 +28,10 @@ struct State {
     /// that was reloaded needs them, however old they are.
     started: Option<(u64, Json)>,
     resumed: Option<(u64, Json)>,
-    /// Step that is being executed. Steps change too fast to report each one.
-    node: Option<Arc<str>>,
+    /// Steps that are being executed, by task. They change too fast to report each one.
+    nodes: BTreeMap<u64, Arc<str>>,
+    tasks: Vec<TaskInfo>,
+    /// Changes with `nodes` and `tasks`.
     node_version: u64,
     waiting: bool,
 }
@@ -47,8 +50,18 @@ pub struct Batch {
     next: u64,
     /// Number of events that were dropped before the UI asked for them.
     lost: u64,
+    /// Current step of the main script.
     node: Option<Arc<str>>,
+    tasks: Vec<ActiveTask>,
     node_version: u64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActiveTask {
+    #[serde(flatten)]
+    info: TaskInfo,
+    node_id: Option<Arc<str>>,
 }
 
 impl Events {
@@ -67,7 +80,8 @@ impl Events {
             Some("finished") => {
                 s.started = None;
                 s.resumed = None;
-                s.node = None;
+                s.nodes.clear();
+                s.tasks.clear();
                 s.node_version += 1;
             }
             _ => {}
@@ -80,13 +94,21 @@ impl Events {
         self.wake(&mut s);
     }
 
-    pub fn node(&self, id: &Arc<str>, enter: bool) {
+    pub fn node(&self, task: u64, id: &Arc<str>, enter: bool) {
         let mut s = self.state.lock();
         if enter {
-            s.node = Some(id.clone());
-        } else if s.node.as_ref() == Some(id) {
-            s.node = None;
+            s.nodes.insert(task, id.clone());
+        } else if s.nodes.get(&task) == Some(id) {
+            s.nodes.remove(&task);
         }
+        s.node_version += 1;
+        self.wake(&mut s);
+    }
+
+    pub fn tasks(&self, tasks: Vec<TaskInfo>) {
+        let mut s = self.state.lock();
+        s.nodes.retain(|id, _| *id == MAIN || tasks.iter().any(|t| t.id == *id));
+        s.tasks = tasks;
         s.node_version += 1;
         self.wake(&mut s);
     }
@@ -124,7 +146,8 @@ impl Events {
             events,
             next: s.next,
             lost: oldest.saturating_sub(after),
-            node: s.node.clone(),
+            node: s.nodes.get(&MAIN).cloned(),
+            tasks: s.tasks.iter().map(|t| ActiveTask { info: t.clone(), node_id: s.nodes.get(&t.id).cloned() }).collect(),
             node_version: s.node_version,
         }
     }
@@ -170,13 +193,16 @@ impl LogLimit {
     }
 }
 
-pub fn log_event(run_id: &str, level: &str, node: Option<&str>, message: &str, elapsed: Duration) -> Json {
+pub fn log_event(run_id: &str, task: Option<&str>, level: &str, node: Option<&str>, message: &str, elapsed: Duration) -> Json {
     let mut event = json!({
         "type": "log", "runId": run_id, "level": level, "message": message,
         "elapsedMs": elapsed.as_millis() as u64, "time": chrono::Utc::now().timestamp_millis(),
     });
     if let Some(node) = node {
         event["nodeId"] = node.into();
+    }
+    if let Some(task) = task {
+        event["task"] = task.into();
     }
     event
 }
@@ -233,11 +259,28 @@ mod tests {
         let e2 = e.clone();
         let t = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(80));
-            e2.node(&"n".into(), true);
+            e2.node(MAIN, &"n".into(), true);
         });
         let b = wait(e.next(0, 0));
         assert_eq!(b.node.as_deref(), Some("n"));
         t.join().unwrap();
+    }
+
+    #[test]
+    fn tasks_and_their_steps() {
+        let e = Events::default();
+        let task = |id| TaskInfo { id, name: "t".into(), paused: false };
+        e.tasks(vec![task(1), task(2)]);
+        e.node(1, &"a".into(), true);
+        e.node(2, &"b".into(), true);
+        e.node(MAIN, &"m".into(), true);
+        let b = json!(wait(e.next(0, 0)));
+        assert_eq!((&b["node"], &b["tasks"]), (&json!("m"), &json!([{ "id": 1, "name": "t", "paused": false, "nodeId": "a" }, { "id": 2, "name": "t", "paused": false, "nodeId": "b" }])));
+        e.tasks(vec![task(2)]);
+        assert_eq!(e.state.lock().nodes.len(), 2);
+        e.push(json!({ "type": "finished" }));
+        let b = json!(wait(e.next(0, 0)));
+        assert_eq!((&b["node"], &b["tasks"]), (&json!(null), &json!([])));
     }
 
     #[test]

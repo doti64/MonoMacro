@@ -2,7 +2,8 @@
 import { hasAction } from './actions';
 import { expressionError } from './expressions';
 import { getDef, parseFlow, type FlowChain, type FlowNode } from './flow';
-import { callMap, callTarget, focusScript, getScript, listScripts, reachableScripts, recursionPath, variablesInScope, type ScriptRef } from './project';
+import { callMap, callTarget, focusScript, getScript, listScripts, reachableScripts, recursionPath, sameTask, startsTask, taskNames, variablesInScope, type ScriptRef } from './project';
+import { usesTags } from './tags';
 import type { ActionInstance, Macro, ScriptBody, ScriptInfo } from './types';
 import { formatMs, isRecord } from './util';
 
@@ -25,7 +26,8 @@ export function validateActionInstance(action: ActionInstance, context?: StepCon
   if (!action.enabled) return null;
   const def = getDef(action.type);
   // Computed parameters are checked again with their real values when the step runs.
-  const problem = def.validate && !action.bindings ? def.validate(action.params) : null;
+  const known = new Set(context ? variablesInScope(context.macro, context.info).map((v) => v.def.name) : []);
+  const problem = def.validate && !action.bindings && !usesTags(def, action, known) ? def.validate(action.params) : null;
   return problem ?? (context ? contextError(action, context) : null);
 }
 
@@ -59,13 +61,17 @@ function contextError(action: ActionInstance, { macro, info }: StepContext): str
       if (problem) return `${field.label}: ${problem}`;
     } else if (field.type === 'asset' && value && !macro.assets.some((a) => a.id === value)) {
       return 'The asset no longer exists.';
+    } else if (field.type === 'task' && String(value ?? '').trim() && !taskNames(macro).some((n) => sameTask(n, String(value)))) {
+      return `No step starts a task named "${String(value).trim()}".`;
     }
   }
   if (def.role !== 'call') return null;
 
   const target = getScript(macro, callTarget(action))?.info;
   if (!target) return callTarget(action) ? 'The called script or operation does not exist in this macro.' : 'Choose what to run.';
-  const path = recursionPath(macro, info.id, target.id);
+  const task = startsTask(action);
+  // A task begins anew, so it cannot recurse.
+  const path = task ? null : recursionPath(macro, info.id, target.id);
   if (path) return `Recursive call: ${path.join(' → ')}.`;
   const args = callMap(action, 'args');
   for (const input of target.inputs) {
@@ -75,6 +81,10 @@ function contextError(action: ActionInstance, { macro, info }: StepContext): str
   const results = callMap(action, 'results');
   for (const output of target.outputs) {
     if (results[output.id] && !names.has(results[output.id])) return `Output ${output.name}: variable "${results[output.id]}" does not exist here.`;
+    // The variables of this script may be gone when the task ends.
+    if (task && results[output.id] && scope.find((v) => v.def.name === results[output.id])?.scope !== 'shared') {
+      return `Output ${output.name}: a task can only store its results in shared variables, and "${results[output.id]}" is a local one.`;
+    }
   }
   return null;
 }
@@ -215,7 +225,8 @@ export function estimateScriptMs(macro: Macro, body: ScriptBody, active: Readonl
     const def = getDef(action.type);
     if (def.role === 'call') {
       const target = getScript(macro, callTarget(action));
-      if (!target || active.has(target.info.id)) return 0;
+      // Tasks do not hold up the script that starts them.
+      if (!target || startsTask(action) || active.has(target.info.id)) return 0;
       return estimateScriptMs(macro, target.body, new Set([...active, target.info.id]));
     }
     if (def.role === 'if') {

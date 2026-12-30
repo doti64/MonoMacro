@@ -4,7 +4,9 @@
 //! slots when a macro is compiled. Mirrors `src/core/expressions.ts`.
 
 use crate::picture::Image;
+use crate::tags::{self, Tag};
 use crate::util::{js_number, js_round, parse_js_number};
+use chrono::{DateTime, FixedOffset};
 use serde_json::Value as Json;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::borrow::Cow;
@@ -155,6 +157,8 @@ impl Value {
 pub enum Slot {
     Local(usize),
     Shared(usize),
+    /// Not a variable, but a built-in value like the time.
+    Tag(Tag),
     Unknown,
 }
 
@@ -193,6 +197,28 @@ enum Func {
     IsJson,
     Quote,
     Encode,
+    Upper,
+    Lower,
+    Capitalize,
+    Trim,
+    Replace,
+    Substring,
+    Find,
+    Count,
+    StartsWith,
+    EndsWith,
+    Before,
+    After,
+    Split,
+    Repeat,
+    Pad,
+    Fixed,
+    If,
+    Duration,
+    FormatTime,
+    TaskRunning,
+    TasksRunning,
+    ColorMatch,
 }
 
 const FUNCTIONS: &[(&str, Func, usize, usize, &str)] = &[
@@ -212,6 +238,28 @@ const FUNCTIONS: &[(&str, Func, usize, usize, &str)] = &[
     ("is_json", Func::IsJson, 1, 1, "is_json(text)"),
     ("quote", Func::Quote, 1, 1, "quote(text)"),
     ("encode", Func::Encode, 1, 1, "encode(text)"),
+    ("upper", Func::Upper, 1, 1, "upper(text)"),
+    ("lower", Func::Lower, 1, 1, "lower(text)"),
+    ("capitalize", Func::Capitalize, 1, 1, "capitalize(text)"),
+    ("trim", Func::Trim, 1, 1, "trim(text)"),
+    ("replace", Func::Replace, 3, 3, "replace(text, old, new)"),
+    ("substring", Func::Substring, 2, 3, "substring(text, start, length)"),
+    ("find", Func::Find, 2, 2, "find(text, part)"),
+    ("count", Func::Count, 2, 2, "count(text, part)"),
+    ("starts_with", Func::StartsWith, 2, 2, "starts_with(text, part)"),
+    ("ends_with", Func::EndsWith, 2, 2, "ends_with(text, part)"),
+    ("before", Func::Before, 2, 2, "before(text, part)"),
+    ("after", Func::After, 2, 2, "after(text, part)"),
+    ("split", Func::Split, 3, 3, "split(text, separator, index)"),
+    ("repeat", Func::Repeat, 2, 2, "repeat(text, times)"),
+    ("pad", Func::Pad, 2, 3, "pad(text, length, fill)"),
+    ("fixed", Func::Fixed, 2, 2, "fixed(x, decimals)"),
+    ("if", Func::If, 3, 3, "if(condition, then, else)"),
+    ("duration", Func::Duration, 1, 1, "duration(seconds)"),
+    ("format_time", Func::FormatTime, 1, 2, "format_time(\"yyyy-MM-dd HH:mm\", timestamp)"),
+    ("task_running", Func::TaskRunning, 1, 1, "task_running(\"name\")"),
+    ("tasks_running", Func::TasksRunning, 0, 0, "tasks_running()"),
+    ("color_match", Func::ColorMatch, 2, 3, "color_match(color, \"#ff0000\", tolerance)"),
 ];
 /// Functions up to here cannot be variable names. Macros may already have
 /// variables with the names of newer ones, which works too: only `name(` is a call.
@@ -225,6 +273,8 @@ pub enum Expr {
     Neg(Box<Expr>),
     Binary(BinOp, Box<Expr>, Box<Expr>),
     Call(FnRef, Vec<Expr>),
+    /// A text with tags, made of its pieces.
+    Join(Vec<Expr>),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -232,9 +282,11 @@ pub struct BinOp(Op);
 #[derive(Clone, Copy, Debug)]
 pub struct FnRef(Func);
 
-const MAX_LENGTH: usize = 1000;
+pub(crate) const MAX_LENGTH: usize = 1000;
 const MAX_DEPTH: usize = 500;
 const MAX_TEXT: usize = 100_000;
+/// Longest text that a function or a text with tags gives, in bytes.
+const MAX_RESULT: usize = crate::modules::MAX_TEXT;
 
 fn is_ident(name: &str) -> bool {
     let mut chars = name.chars();
@@ -485,6 +537,19 @@ pub fn unknown_variable(name: &str) -> String {
 pub trait Env {
     fn get(&self, slot: Slot) -> Option<Value>;
     fn random(&mut self) -> f64;
+    /// The local time now, or at a Unix time in seconds.
+    fn local_time(&self, at: Option<f64>) -> Option<DateTime<FixedOffset>> {
+        tags::local_time(at)
+    }
+    fn run_info(&self) -> tags::RunInfo<'_> {
+        tags::RunInfo::default()
+    }
+    fn task_running(&self, _name: &str) -> bool {
+        false
+    }
+    fn tasks_running(&self) -> usize {
+        0
+    }
 }
 
 impl Expr {
@@ -507,7 +572,7 @@ impl Expr {
                 a.each_var(f);
                 b.each_var(f);
             }
-            Expr::Call(_, args) => args.iter_mut().for_each(|a| a.each_var(f)),
+            Expr::Call(_, args) | Expr::Join(args) => args.iter_mut().for_each(|a| a.each_var(f)),
         }
     }
 
@@ -521,9 +586,20 @@ impl Expr {
     fn run(&self, env: &mut impl Env) -> Result<Value, String> {
         match self {
             Expr::Value(v) => Ok(v.clone()),
+            Expr::Var(_, Slot::Tag(tag)) => tag.value(env),
             Expr::Var(name, slot) => env.get(*slot).ok_or_else(|| unknown_variable(name)),
             Expr::Not(a) => Ok(Value::Bool(!a.run(env)?.truthy())),
             Expr::Neg(a) => Ok(Value::Num(-a.run(env)?.number()?)),
+            // Only calculates the part that is used.
+            Expr::Call(FnRef(Func::If), args) => args[if args[0].run(env)?.truthy() { 1 } else { 2 }].run(env),
+            Expr::Join(parts) => {
+                let mut out = String::new();
+                for part in parts {
+                    out.push_str(&part.eval(env)?.to_text());
+                    check_length(out.len())?;
+                }
+                Ok(Value::Text(out.into()))
+            }
             Expr::Call(f, args) => {
                 let args = args.iter().map(|a| a.run(env)).collect::<Result<Vec<_>, _>>()?;
                 call(f.0, &args, env)
@@ -635,8 +711,42 @@ fn json_value(v: &Json) -> Value {
     }
 }
 
+fn check_length(bytes: usize) -> Result<(), String> {
+    if bytes > MAX_RESULT { Err("The text is too long.".into()) } else { Ok(()) }
+}
+
+/// Position or length as a whole number.
+fn whole(n: f64) -> i64 {
+    js_round(n) as i64
+}
+
+/// Counts like `length`, but never cuts a character such as an emoji in half.
+fn substring(text: &str, start: i64, length: Option<i64>) -> String {
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let size = units.len() as i64;
+    let start = if start < 0 { (size + start).max(0) } else { start.min(size) };
+    let end = length.map_or(size, |n| start.saturating_add(n.max(0)).min(size));
+    let mut part = &units[start as usize..end as usize];
+    if part.first().is_some_and(|u| (0xdc00..0xe000).contains(u)) {
+        part = &part[1..];
+    }
+    if part.last().is_some_and(|u| (0xd800..0xdc00).contains(u)) {
+        part = &part[..part.len() - 1];
+    }
+    String::from_utf16_lossy(part)
+}
+
+/// Entry of a list of pieces; negative numbers count from the end.
+fn piece(text: &str, separator: &str, index: i64) -> String {
+    let mut parts = if separator.is_empty() { vec![text] } else { text.split(separator).collect() };
+    let index = if index < 0 { parts.len() as i64 + index } else { index };
+    usize::try_from(index).ok().filter(|i| *i < parts.len()).map(|i| parts.swap_remove(i).to_owned()).unwrap_or_default()
+}
+
 fn call(f: Func, args: &[Value], env: &mut impl Env) -> Result<Value, String> {
     let n = |i: usize| args[i].number();
+    let t = |i: usize| args[i].to_text();
+    let text = |s: String| Value::Text(s.into());
     Ok(match f {
         Func::Min | Func::Max => {
             let mut best = n(0)?;
@@ -655,6 +765,8 @@ fn call(f: Func, args: &[Value], env: &mut impl Env) -> Result<Value, String> {
             let (lo, hi) = (a.min(b).ceil(), a.max(b).floor());
             Value::Num(hi.min(lo + (env.random() * (hi - lo + 1.0)).floor()))
         }
+        Func::TaskRunning => Value::Bool(env.task_running(&args[0].to_text())),
+        Func::TasksRunning => Value::Num(env.tasks_running() as f64),
         Func::Length => Value::Num(args[0].to_text().encode_utf16().count() as f64),
         Func::Contains => Value::Bool(args[0].to_text().contains(&*args[1].to_text())),
         Func::Number => Value::Num(n(0)?),
@@ -668,6 +780,68 @@ fn call(f: Func, args: &[Value], env: &mut impl Env) -> Result<Value, String> {
         Func::IsJson => Value::Bool(serde_json::from_str::<serde::de::IgnoredAny>(&args[0].to_text()).is_ok()),
         Func::Quote => Value::Text(serde_json::to_string(&args[0].to_text()).map_err(|e| e.to_string())?.into()),
         Func::Encode => Value::Text(crate::util::url_encode(&args[0].to_text()).into()),
+        Func::Upper => text(t(0).to_uppercase()),
+        Func::Lower => text(t(0).to_lowercase()),
+        Func::Capitalize => {
+            let source = t(0);
+            let mut chars = source.chars();
+            text(chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default())
+        }
+        Func::Trim => text(t(0).trim().to_owned()),
+        Func::Replace => {
+            let (source, old, new) = (t(0), t(1), t(2));
+            if old.is_empty() {
+                return Ok(text(source.into_owned()));
+            }
+            // Checked before, so that a huge text is never built.
+            let hits = source.matches(&*old).count();
+            check_length((source.len() - hits * old.len()).saturating_add(hits.saturating_mul(new.len())))?;
+            text(source.replace(&*old, &new))
+        }
+        Func::Substring => text(substring(&t(0), whole(n(1)?), args.get(2).map(Value::number).transpose()?.map(whole))),
+        Func::Find => {
+            let source = t(0);
+            Value::Num(source.find(&*t(1)).map_or(-1.0, |at| source[..at].encode_utf16().count() as f64))
+        }
+        Func::Count => Value::Num(if t(1).is_empty() { 0.0 } else { t(0).matches(&*t(1)).count() as f64 }),
+        Func::StartsWith => Value::Bool(t(0).starts_with(&*t(1))),
+        Func::EndsWith => Value::Bool(t(0).ends_with(&*t(1))),
+        // The whole text if the part is missing, so that "a.b" and "a" both have an "a" before the dot.
+        Func::Before => text(t(0).split_once(&*t(1)).map_or_else(|| t(0).into_owned(), |(a, _)| a.to_owned())),
+        Func::After => text(t(0).split_once(&*t(1)).map(|(_, b)| b.to_owned()).unwrap_or_default()),
+        Func::Split => text(piece(&t(0), &t(1), whole(n(2)?))),
+        Func::Repeat => {
+            let times = whole(n(1)?).max(0) as usize;
+            check_length(t(0).len().saturating_mul(times))?;
+            text(t(0).repeat(if t(0).is_empty() { 0 } else { times }))
+        }
+        Func::Pad => {
+            let (source, fill) = (t(0), args.get(2).map_or(" ".into(), Value::to_text));
+            let missing = (whole(n(1)?).max(0) as usize).saturating_sub(source.chars().count());
+            check_length(missing.saturating_mul(4).saturating_add(source.len()))?;
+            text(fill.chars().cycle().take(missing).chain(source.chars()).collect())
+        }
+        Func::Fixed => {
+            let out = format!("{:.*}", whole(n(1)?).clamp(0, 10) as usize, n(0)?);
+            // Not "-0.00"
+            let zero = out.bytes().all(|b| matches!(b, b'-' | b'0' | b'.'));
+            text(if zero { out.trim_start_matches('-').to_owned() } else { out })
+        }
+        Func::ColorMatch => {
+            let color = |i: usize| crate::condition::parse_hex(&t(i)).ok_or_else(|| format!("\"{}\" is not a color. Use a value like \"#ff0000\".", crate::util::truncate(&t(i), 40)));
+            let limit = crate::condition::channel_limit(args.get(2).map_or(Ok(10.0), Value::number)?.clamp(0.0, 100.0));
+            Value::Bool(color(0)?.iter().zip(color(1)?).all(|(a, b)| a.abs_diff(b) <= limit))
+        }
+        Func::Duration => text(tags::duration(n(0)?)),
+        Func::FormatTime => {
+            let at = args.get(1).map(Value::number).transpose()?;
+            let time = env.local_time(at).ok_or("This is not a valid time. Use seconds since 1970, as in Timestamp.")?;
+            let out = tags::format_time(&time, &t(0));
+            check_length(out.len())?;
+            text(out)
+        }
+        // See `Expr::run`.
+        Func::If => args[if args[0].truthy() { 1 } else { 2 }].clone(),
     })
 }
 
@@ -679,7 +853,7 @@ pub fn expression_error(src: &str, known: &HashSet<&str>) -> Option<String> {
     };
     let mut problem = None;
     expr.each_var(&mut |name, _| {
-        if problem.is_none() && !known.contains(&**name) {
+        if problem.is_none() && !known.contains(&**name) && tags::find(name).is_none() {
             problem = Some(unknown_variable(name));
         }
     });
@@ -729,6 +903,11 @@ mod tests {
         assert!(eval("json('{}', '[a')").unwrap_err().contains("not a valid path"));
         assert_eq!(eval("is_json('[1') or not is_json('[1]')"), Ok(Value::Bool(false)));
         assert_eq!(eval(r#"json(quote("say 'hi'"))"#), Ok("say 'hi'".into()));
+        assert_eq!(eval("color_match('#00ff00', '19E619')"), Ok(Value::Bool(true)));
+        assert_eq!(eval("color_match('#00ff00', '#1ae600')"), Ok(Value::Bool(true)));
+        assert_eq!(eval("color_match('#00ff00', '#1be600')"), Ok(Value::Bool(false)));
+        assert_eq!(eval("color_match('#0f0', '#00ff00', 0)"), Ok(Value::Bool(true)));
+        assert!(eval("color_match('', '#00ff00')").unwrap_err().contains("not a color"));
         assert_eq!(eval("encode('a b&c=ü')"), Ok("a%20b%26c%3D%C3%BC".into()));
         assert_eq!(variable_name_error("json"), None);
     }

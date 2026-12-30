@@ -3532,6 +3532,927 @@
    ]
   },
   {
+   "type": "color.find",
+   "title": "Find color",
+   "defaults": {
+    "color": "#00ff00",
+    "tolerance": 10,
+    "area": "full",
+    "monitor": 1,
+    "x": 0,
+    "y": 0,
+    "width": 800,
+    "height": 600,
+    "pick": "largest",
+    "smallest": 20,
+    "found": "",
+    "pointX": "",
+    "pointY": "",
+    "count": "",
+    "result": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "color",
+     "label": "Color",
+     "type": "color"
+    },
+    {
+     "key": "tolerance",
+     "label": "Tolerance",
+     "type": "number",
+     "min": 0,
+     "max": 100
+    },
+    {
+     "key": "area",
+     "label": "Search in",
+     "type": "select",
+     "options": [
+      "full",
+      "monitor",
+      "region"
+     ]
+    },
+    {
+     "key": "monitor",
+     "label": "Monitor",
+     "type": "number",
+     "min": 1,
+     "max": 64
+    },
+    {
+     "key": "x",
+     "label": "Left",
+     "type": "number",
+     "min": -100000,
+     "max": 100000
+    },
+    {
+     "key": "y",
+     "label": "Top",
+     "type": "number",
+     "min": -100000,
+     "max": 100000
+    },
+    {
+     "key": "width",
+     "label": "Width",
+     "type": "number",
+     "min": 0,
+     "max": 32768
+    },
+    {
+     "key": "height",
+     "label": "Height",
+     "type": "number",
+     "min": 0,
+     "max": 32768
+    },
+    {
+     "key": "pick",
+     "label": "If there are several spots",
+     "type": "select",
+     "options": [
+      "largest",
+      "nearest",
+      "top",
+      "random"
+     ]
+    },
+    {
+     "key": "smallest",
+     "label": "Smallest spot",
+     "type": "number",
+     "min": 1,
+     "max": 1000000
+    },
+    {
+     "key": "found",
+     "label": "Store whether it was found in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "pointX",
+     "label": "Store X in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "pointY",
+     "label": "Store Y in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "count",
+     "label": "Store number in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "result",
+     "label": "Store all spots in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Find #00FF00 ±10% on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Find #00FF00 ±10% on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Find #00FF00 ±10% on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Find #00FF00 ±10% on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Find #00FF00 ±10% on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Find #00FF00 ±10% on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Find #00FF00 ±10% on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Find #00FF00 ±10% on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Find #00FF00 ±10% on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Find #00FF00 ±10% on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "area": "monitor",
+      "monitor": 2,
+      "color": "0F0"
+     },
+     "summary": "Find #00FF00 ±10% on monitor 2",
+     "problem": null
+    },
+    {
+     "params": {
+      "area": "region",
+      "x": -10,
+      "y": 5.4,
+      "tolerance": 0
+     },
+     "summary": "Find #00FF00 ±0% in 800 × 600 at (-10, 5)",
+     "problem": null
+    },
+    {
+     "params": {
+      "area": "region",
+      "height": 0
+     },
+     "summary": "Find #00FF00 ±10% in 800 × 0 at (0, 0)",
+     "problem": "The region needs a width and a height."
+    }
+   ]
+  },
+  {
+   "type": "color.wait",
+   "title": "Wait for color",
+   "defaults": {
+    "color": "#00ff00",
+    "tolerance": 10,
+    "until": "appears",
+    "area": "full",
+    "monitor": 1,
+    "x": 0,
+    "y": 0,
+    "width": 800,
+    "height": 600,
+    "smallest": 20,
+    "everyMs": 200,
+    "timeoutMs": 0,
+    "pointX": "",
+    "pointY": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "color",
+     "label": "Color",
+     "type": "color"
+    },
+    {
+     "key": "tolerance",
+     "label": "Tolerance",
+     "type": "number",
+     "min": 0,
+     "max": 100
+    },
+    {
+     "key": "until",
+     "label": "Wait until it",
+     "type": "select",
+     "options": [
+      "appears",
+      "disappears"
+     ]
+    },
+    {
+     "key": "area",
+     "label": "Search in",
+     "type": "select",
+     "options": [
+      "full",
+      "monitor",
+      "region"
+     ]
+    },
+    {
+     "key": "monitor",
+     "label": "Monitor",
+     "type": "number",
+     "min": 1,
+     "max": 64
+    },
+    {
+     "key": "x",
+     "label": "Left",
+     "type": "number",
+     "min": -100000,
+     "max": 100000
+    },
+    {
+     "key": "y",
+     "label": "Top",
+     "type": "number",
+     "min": -100000,
+     "max": 100000
+    },
+    {
+     "key": "width",
+     "label": "Width",
+     "type": "number",
+     "min": 0,
+     "max": 32768
+    },
+    {
+     "key": "height",
+     "label": "Height",
+     "type": "number",
+     "min": 0,
+     "max": 32768
+    },
+    {
+     "key": "smallest",
+     "label": "Smallest spot",
+     "type": "number",
+     "min": 1,
+     "max": 1000000
+    },
+    {
+     "key": "everyMs",
+     "label": "Check every",
+     "type": "number",
+     "min": 10,
+     "max": 60000
+    },
+    {
+     "key": "timeoutMs",
+     "label": "Wait at most",
+     "type": "number",
+     "min": 0,
+     "max": 86400000
+    },
+    {
+     "key": "pointX",
+     "label": "Store X in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "pointY",
+     "label": "Store Y in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Wait until #00FF00 ±10% appears on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Wait until #00FF00 ±10% appears on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Wait until #00FF00 ±10% appears on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Wait until #00FF00 ±10% appears on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Wait until #00FF00 ±10% appears on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Wait until #00FF00 ±10% appears on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Wait until #00FF00 ±10% appears on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Wait until #00FF00 ±10% appears on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Wait until #00FF00 ±10% appears on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Wait until #00FF00 ±10% appears on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "until": "disappears"
+     },
+     "summary": "Wait until #00FF00 ±10% disappears on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "area": "region",
+      "width": 0
+     },
+     "summary": "Wait until #00FF00 ±10% appears in 0 × 600 at (0, 0)",
+     "problem": "The region needs a width and a height."
+    }
+   ]
+  },
+  {
+   "type": "color.measure",
+   "title": "Measure color",
+   "defaults": {
+    "color": "#00ff00",
+    "tolerance": 10,
+    "area": "full",
+    "monitor": 1,
+    "x": 0,
+    "y": 0,
+    "width": 800,
+    "height": 600,
+    "percent": "",
+    "pixels": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "color",
+     "label": "Color",
+     "type": "color"
+    },
+    {
+     "key": "tolerance",
+     "label": "Tolerance",
+     "type": "number",
+     "min": 0,
+     "max": 100
+    },
+    {
+     "key": "area",
+     "label": "Search in",
+     "type": "select",
+     "options": [
+      "full",
+      "monitor",
+      "region"
+     ]
+    },
+    {
+     "key": "monitor",
+     "label": "Monitor",
+     "type": "number",
+     "min": 1,
+     "max": 64
+    },
+    {
+     "key": "x",
+     "label": "Left",
+     "type": "number",
+     "min": -100000,
+     "max": 100000
+    },
+    {
+     "key": "y",
+     "label": "Top",
+     "type": "number",
+     "min": -100000,
+     "max": 100000
+    },
+    {
+     "key": "width",
+     "label": "Width",
+     "type": "number",
+     "min": 0,
+     "max": 32768
+    },
+    {
+     "key": "height",
+     "label": "Height",
+     "type": "number",
+     "min": 0,
+     "max": 32768
+    },
+    {
+     "key": "percent",
+     "label": "Store percentage in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "pixels",
+     "label": "Store number of pixels in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Measure #00FF00 ±10% on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Measure #00FF00 ±10% on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Measure #00FF00 ±10% on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Measure #00FF00 ±10% on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Measure #00FF00 ±10% on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Measure #00FF00 ±10% on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Measure #00FF00 ±10% on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Measure #00FF00 ±10% on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Measure #00FF00 ±10% on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Measure #00FF00 ±10% on all monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "area": "region"
+     },
+     "summary": "Measure #00FF00 ±10% in 800 × 600 at (0, 0)",
+     "problem": null
+    }
+   ]
+  },
+  {
+   "type": "color.get",
+   "title": "Get pixel color",
+   "defaults": {
+    "at": "point",
+    "x": 0,
+    "y": 0,
+    "result": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "at",
+     "label": "Position",
+     "type": "select",
+     "options": [
+      "point",
+      "cursor"
+     ]
+    },
+    {
+     "key": "x",
+     "label": "X position",
+     "type": "number",
+     "min": -100000,
+     "max": 100000
+    },
+    {
+     "key": "y",
+     "label": "Y position",
+     "type": "number",
+     "min": -100000,
+     "max": 100000
+    },
+    {
+     "key": "result",
+     "label": "Store color in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Get color at (0, 0)",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Get color at (0, 0)",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Get color at (0, 0)",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Get color at (0, 0)",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Get color at (0, 0)",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Get color at (0, 0)",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Get color at (0, 0)",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Get color at (0, 0)",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Get color at (0, 0)",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Get color at (0, 0)",
+     "problem": null
+    },
+    {
+     "params": {
+      "at": "cursor"
+     },
+     "summary": "Get color at the mouse cursor",
+     "problem": null
+    }
+   ]
+  },
+  {
    "type": "discord.send",
    "title": "Send Discord message",
    "defaults": {
@@ -5506,6 +6427,1649 @@
      "problem": null
     }
    ]
+  },
+  {
+   "type": "task.wait",
+   "title": "Wait for task",
+   "defaults": {
+    "task": "",
+    "timeoutMs": 0,
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "task",
+     "label": "Task",
+     "type": "task"
+    },
+    {
+     "key": "timeoutMs",
+     "label": "Wait at most",
+     "type": "number",
+     "min": 0,
+     "max": 86400000
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Wait for all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Wait for all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Wait for all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Wait for all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Wait for all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Wait for all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Wait for all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Wait for all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Wait for all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Wait for all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "task": " Watch "
+     },
+     "summary": "Wait for \"Watch\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "task": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "timeoutMs": 1500
+     },
+     "summary": "Wait for \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…\" · at most 1.5s",
+     "problem": null
+    }
+   ]
+  },
+  {
+   "type": "task.stop",
+   "title": "Stop task",
+   "defaults": {
+    "task": ""
+   },
+   "params": [
+    {
+     "key": "task",
+     "label": "Task",
+     "type": "task"
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Stop all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Stop all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Stop all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Stop all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Stop all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Stop all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Stop all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Stop all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Stop all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Stop all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "task": "Watch \"it\""
+     },
+     "summary": "Stop \"Watch \"it\"\"",
+     "problem": null
+    }
+   ]
+  },
+  {
+   "type": "task.pause",
+   "title": "Pause task",
+   "defaults": {
+    "task": ""
+   },
+   "params": [
+    {
+     "key": "task",
+     "label": "Task",
+     "type": "task"
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Pause all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Pause all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Pause all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Pause all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Pause all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Pause all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Pause all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Pause all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Pause all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Pause all tasks",
+     "problem": null
+    }
+   ]
+  },
+  {
+   "type": "task.resume",
+   "title": "Resume task",
+   "defaults": {
+    "task": ""
+   },
+   "params": [
+    {
+     "key": "task",
+     "label": "Task",
+     "type": "task"
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Resume all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Resume all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Resume all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Resume all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Resume all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Resume all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Resume all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Resume all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Resume all tasks",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Resume all tasks",
+     "problem": null
+    }
+   ]
+  },
+  {
+   "type": "memory.select",
+   "title": "Select process",
+   "defaults": {
+    "app": "",
+    "process": "main",
+    "instance": "only",
+    "pid": "",
+    "result": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "app",
+     "label": "Application",
+     "type": "app"
+    },
+    {
+     "key": "process",
+     "label": "Process name",
+     "type": "text"
+    },
+    {
+     "key": "instance",
+     "label": "If it runs several times",
+     "type": "select",
+     "options": [
+      "only",
+      "newest",
+      "oldest"
+     ]
+    },
+    {
+     "key": "pid",
+     "label": "Store process ID in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "result",
+     "label": "Store all details in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Select (no application)",
+     "problem": "Choose an application."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Select (no application)",
+     "problem": "Choose an application."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Select (no application)",
+     "problem": "Choose an application."
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Select (no application)",
+     "problem": "Choose an application."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Select (no application)",
+     "problem": "Choose an application."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Select (no application)",
+     "problem": "Choose an application."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Select (no application)",
+     "problem": "Choose an application."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Select (no application)",
+     "problem": "Choose an application."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Select (no application)",
+     "problem": "Choose an application."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Select (no application)",
+     "problem": "Choose an application."
+    },
+    {
+     "params": {
+      "app": " game.exe "
+     },
+     "summary": "Select game.exe",
+     "problem": null
+    },
+    {
+     "params": {
+      "app": "game.exe",
+      "process": ""
+     },
+     "summary": "Select game.exe",
+     "problem": "Enter a process name."
+    }
+   ]
+  },
+  {
+   "type": "memory.read",
+   "title": "Read memory value",
+   "defaults": {
+    "process": "main",
+    "address": "",
+    "dataType": "int32",
+    "length": 64,
+    "value": "",
+    "changed": "",
+    "previous": "",
+    "difference": "",
+    "result": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "process",
+     "label": "Process name",
+     "type": "text"
+    },
+    {
+     "key": "address",
+     "label": "Address",
+     "type": "text"
+    },
+    {
+     "key": "dataType",
+     "label": "Data type",
+     "type": "select",
+     "options": [
+      "int8",
+      "uint8",
+      "int16",
+      "uint16",
+      "int32",
+      "uint32",
+      "int64",
+      "uint64",
+      "float",
+      "double",
+      "boolean",
+      "pointer",
+      "text",
+      "text16",
+      "bytes"
+     ]
+    },
+    {
+     "key": "length",
+     "label": "Most bytes",
+     "type": "number",
+     "min": 1,
+     "max": 4096
+    },
+    {
+     "key": "value",
+     "label": "Store value in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "changed",
+     "label": "Store whether it changed in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "previous",
+     "label": "Store previous value in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "difference",
+     "label": "Store difference in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "result",
+     "label": "Store all details in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Read int32 at (no address)",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Read int32 at (no address)",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Read int32 at (no address)",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Read int32 at (no address)",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Read int32 at (no address)",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Read int32 at (no address)",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Read int32 at (no address)",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Read int32 at (no address)",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Read int32 at (no address)",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Read int32 at (no address)",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "address": "0x7FF612345678"
+     },
+     "summary": "Read int32 at 0x7FF612345678",
+     "problem": null
+    },
+    {
+     "params": {
+      "address": " 65536 "
+     },
+     "summary": "Read int32 at 65536",
+     "problem": null
+    },
+    {
+     "params": {
+      "address": "game.exe+0x1A2B"
+     },
+     "summary": "Read int32 at game.exe+0x1A2B",
+     "problem": null
+    },
+    {
+     "params": {
+      "address": "notepad++.exe + 0X1a"
+     },
+     "summary": "Read int32 at notepad++.exe + 0X1a",
+     "problem": null
+    },
+    {
+     "params": {
+      "address": ""
+     },
+     "summary": "Read int32 at (no address)",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "address": "0x"
+     },
+     "summary": "Read int32 at 0x",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "address": "7FF6"
+     },
+     "summary": "Read int32 at 7FF6",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "address": "-1"
+     },
+     "summary": "Read int32 at -1",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "address": "+5"
+     },
+     "summary": "Read int32 at +5",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "address": "game.exe"
+     },
+     "summary": "Read int32 at game.exe",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "address": "game.exe+-1"
+     },
+     "summary": "Read int32 at game.exe+-1",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "address": "a\\b.dll+1"
+     },
+     "summary": "Read int32 at a\\b.dll+1",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "address": "1e9"
+     },
+     "summary": "Read int32 at 1e9",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "address": "0"
+     },
+     "summary": "Read int32 at 0",
+     "problem": "The address is outside the memory of a program."
+    },
+    {
+     "params": {
+      "address": "0xFFFF"
+     },
+     "summary": "Read int32 at 0xFFFF",
+     "problem": "The address is outside the memory of a program."
+    },
+    {
+     "params": {
+      "address": "0x7FFFFFFFFFFF"
+     },
+     "summary": "Read int32 at 0x7FFFFFFFFFFF",
+     "problem": null
+    },
+    {
+     "params": {
+      "address": "0x800000000000"
+     },
+     "summary": "Read int32 at 0x800000000000",
+     "problem": "The address is outside the memory of a program."
+    },
+    {
+     "params": {
+      "address": "0xFFFFFFFFFFFFFFFF"
+     },
+     "summary": "Read int32 at 0xFFFFFFFFFFFFFFFF",
+     "problem": "The address is outside the memory of a program."
+    },
+    {
+     "params": {
+      "address": "99999999999999999999"
+     },
+     "summary": "Read int32 at 99999999999999999999",
+     "problem": "The address is outside the memory of a program."
+    },
+    {
+     "params": {
+      "address": "999999999999999999999"
+     },
+     "summary": "Read int32 at 999999999999999999999",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "address": "a.exe+0x800000000000"
+     },
+     "summary": "Read int32 at a.exe+0x800000000000",
+     "problem": "The address is outside the memory of a program."
+    },
+    {
+     "params": {
+      "address": "long long long long long long long long long long long long .dll+1"
+     },
+     "summary": "Read int32 at long long long long long long long long lon…",
+     "problem": null
+    },
+    {
+     "params": {
+      "address": "game.exe+0",
+      "process": " "
+     },
+     "summary": "Read int32 at game.exe+0",
+     "problem": "Enter a process name."
+    }
+   ]
+  },
+  {
+   "type": "memory.monitor",
+   "title": "Start memory monitor",
+   "defaults": {
+    "monitor": "main",
+    "process": "main",
+    "address": "",
+    "dataType": "int32",
+    "length": 64,
+    "when": "changes",
+    "everyMs": 100,
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "monitor",
+     "label": "Monitor name",
+     "type": "text"
+    },
+    {
+     "key": "process",
+     "label": "Process name",
+     "type": "text"
+    },
+    {
+     "key": "address",
+     "label": "Address",
+     "type": "text"
+    },
+    {
+     "key": "dataType",
+     "label": "Data type",
+     "type": "select",
+     "options": [
+      "int8",
+      "uint8",
+      "int16",
+      "uint16",
+      "int32",
+      "uint32",
+      "int64",
+      "uint64",
+      "float",
+      "double",
+      "boolean",
+      "pointer",
+      "text",
+      "text16",
+      "bytes"
+     ]
+    },
+    {
+     "key": "length",
+     "label": "Most bytes",
+     "type": "number",
+     "min": 1,
+     "max": 4096
+    },
+    {
+     "key": "when",
+     "label": "Report when it",
+     "type": "select",
+     "options": [
+      "changes",
+      "increases",
+      "decreases"
+     ]
+    },
+    {
+     "key": "everyMs",
+     "label": "Check every",
+     "type": "number",
+     "min": 10,
+     "max": 60000
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Monitor int32 at (no address)",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Monitor int32 at (no address)",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Monitor int32 at (no address)",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Monitor int32 at (no address)",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Monitor int32 at (no address)",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Monitor int32 at (no address)",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Monitor int32 at (no address)",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Monitor int32 at (no address)",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Monitor int32 at (no address)",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Monitor int32 at (no address)",
+     "problem": "Enter an address such as 0x7FF612345678 or game.exe+0x1A2B."
+    },
+    {
+     "params": {
+      "address": "a.exe+1",
+      "dataType": "text",
+      "when": "increases"
+     },
+     "summary": "Monitor text at a.exe+1",
+     "problem": "Only numbers can increase or decrease."
+    },
+    {
+     "params": {
+      "address": "a.exe+1",
+      "dataType": "float",
+      "when": "decreases"
+     },
+     "summary": "Monitor float at a.exe+1",
+     "problem": null
+    },
+    {
+     "params": {
+      "address": "a.exe+1",
+      "dataType": "pointer",
+      "when": "decreases"
+     },
+     "summary": "Monitor pointer at a.exe+1",
+     "problem": "Only numbers can increase or decrease."
+    },
+    {
+     "params": {
+      "monitor": ""
+     },
+     "summary": "Monitor int32 at (no address)",
+     "problem": "Enter a monitor name."
+    }
+   ]
+  },
+  {
+   "type": "memory.wait",
+   "title": "Wait for memory change",
+   "defaults": {
+    "monitor": "main",
+    "timeoutMs": 0,
+    "changed": "",
+    "value": "",
+    "previous": "",
+    "difference": "",
+    "result": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "monitor",
+     "label": "Monitor name",
+     "type": "text"
+    },
+    {
+     "key": "timeoutMs",
+     "label": "Wait at most",
+     "type": "number",
+     "min": 0,
+     "max": 86400000
+    },
+    {
+     "key": "changed",
+     "label": "Store whether it changed in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "value",
+     "label": "Store value in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "previous",
+     "label": "Store previous value in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "difference",
+     "label": "Store difference in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "result",
+     "label": "Store all details in",
+     "type": "output",
+     "image": false
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Wait for change on \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Wait for change on \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Wait for change on \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Wait for change on \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Wait for change on \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Wait for change on \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Wait for change on \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Wait for change on \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Wait for change on \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Wait for change on \"main\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "monitor": " hp "
+     },
+     "summary": "Wait for change on \"hp\"",
+     "problem": null
+    },
+    {
+     "params": {
+      "monitor": " "
+     },
+     "summary": "Wait for change on \"\"",
+     "problem": "Enter a monitor name."
+    }
+   ]
+  },
+  {
+   "type": "memory.stop",
+   "title": "Stop memory monitor",
+   "defaults": {
+    "monitor": "",
+    "onError": "stop",
+    "errorTo": ""
+   },
+   "params": [
+    {
+     "key": "monitor",
+     "label": "Monitor name",
+     "type": "text"
+    },
+    {
+     "key": "onError",
+     "label": "If it fails",
+     "type": "select",
+     "options": [
+      "stop",
+      "continue"
+     ]
+    },
+    {
+     "key": "errorTo",
+     "label": "Store error in",
+     "type": "output",
+     "image": false
+    }
+   ],
+   "cases": [
+    {
+     "params": {},
+     "summary": "Stop all memory monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "  ",
+      "url": " ",
+      "connection": ""
+     },
+     "summary": "Stop all memory monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\Data\\file.txt",
+      "to": "D:\\x",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "method": "PUT",
+      "connection": " main ",
+      "field": "f",
+      "text": "hi"
+     },
+     "summary": "Stop all memory monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "C:\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\long name\\ä€.txt",
+      "to": "C:/b",
+      "url": "ws://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "append",
+      "permanent": true
+     },
+     "summary": "Stop all memory monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "HTTP://example.com",
+      "headers": "no separator",
+      "query": "=x"
+     },
+     "summary": "Stop all memory monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "to": "b",
+      "url": "wss://example.com",
+      "headers": ": x",
+      "format": "raw",
+      "field": ""
+     },
+     "summary": "Stop all memory monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a=1\n\n b = 2 ",
+      "headers": "A: b: c\r\nB:",
+      "bodyType": "json",
+      "body": "{\"a\": 1}",
+      "field": ""
+     },
+     "summary": "Stop all memory monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "query": "a",
+      "bodyType": "json",
+      "body": "{"
+     },
+     "summary": "Stop all memory monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "https://user:pw@example.com:8080/a/b?token=secret#x",
+      "bodyType": "form",
+      "body": "a=1\nb"
+     },
+     "summary": "Stop all memory monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "path": "a",
+      "url": "ftp://example.com"
+     },
+     "summary": "Stop all memory monitors",
+     "problem": null
+    },
+    {
+     "params": {
+      "monitor": " hp "
+     },
+     "summary": "Stop memory monitor \"hp\"",
+     "problem": null
+    }
+   ]
   }
  ],
  "expressions": [
@@ -5568,6 +8132,530 @@
   {
    "src": "random(1)",
    "problem": "Use random(from, to)."
+  },
+  {
+   "src": "Time + date + 1",
+   "problem": null
+  },
+  {
+   "src": "time24(a)",
+   "problem": "Unknown function \"time24\"."
+  },
+  {
+   "src": "Times",
+   "problem": "Unknown variable \"Times\". Put text in quotes: \"Times\"."
+  },
+  {
+   "src": "min()",
+   "problem": "Use min(a, b)."
+  },
+  {
+   "src": "max()",
+   "problem": "Use max(a, b)."
+  },
+  {
+   "src": "round()",
+   "problem": "Use round(x)."
+  },
+  {
+   "src": "floor()",
+   "problem": "Use floor(x)."
+  },
+  {
+   "src": "ceil()",
+   "problem": "Use ceil(x)."
+  },
+  {
+   "src": "abs()",
+   "problem": "Use abs(x)."
+  },
+  {
+   "src": "random()",
+   "problem": "Use random(from, to)."
+  },
+  {
+   "src": "length()",
+   "problem": "Use length(text)."
+  },
+  {
+   "src": "contains()",
+   "problem": "Use contains(text, part)."
+  },
+  {
+   "src": "number()",
+   "problem": "Use number(x)."
+  },
+  {
+   "src": "text()",
+   "problem": "Use text(x)."
+  },
+  {
+   "src": "json()",
+   "problem": "Use json(text, \"path\")."
+  },
+  {
+   "src": "json_count()",
+   "problem": "Use json_count(text, \"path\")."
+  },
+  {
+   "src": "is_json()",
+   "problem": "Use is_json(text)."
+  },
+  {
+   "src": "color_match()",
+   "problem": "Use color_match(color, \"#ff0000\", tolerance)."
+  },
+  {
+   "src": "quote()",
+   "problem": "Use quote(text)."
+  },
+  {
+   "src": "encode()",
+   "problem": "Use encode(text)."
+  },
+  {
+   "src": "upper()",
+   "problem": "Use upper(text)."
+  },
+  {
+   "src": "lower()",
+   "problem": "Use lower(text)."
+  },
+  {
+   "src": "capitalize()",
+   "problem": "Use capitalize(text)."
+  },
+  {
+   "src": "trim()",
+   "problem": "Use trim(text)."
+  },
+  {
+   "src": "replace()",
+   "problem": "Use replace(text, old, new)."
+  },
+  {
+   "src": "substring()",
+   "problem": "Use substring(text, start, length)."
+  },
+  {
+   "src": "find()",
+   "problem": "Use find(text, part)."
+  },
+  {
+   "src": "count()",
+   "problem": "Use count(text, part)."
+  },
+  {
+   "src": "starts_with()",
+   "problem": "Use starts_with(text, part)."
+  },
+  {
+   "src": "ends_with()",
+   "problem": "Use ends_with(text, part)."
+  },
+  {
+   "src": "before()",
+   "problem": "Use before(text, part)."
+  },
+  {
+   "src": "after()",
+   "problem": "Use after(text, part)."
+  },
+  {
+   "src": "split()",
+   "problem": "Use split(text, separator, index)."
+  },
+  {
+   "src": "repeat()",
+   "problem": "Use repeat(text, times)."
+  },
+  {
+   "src": "pad()",
+   "problem": "Use pad(text, length, fill)."
+  },
+  {
+   "src": "fixed()",
+   "problem": "Use fixed(x, decimals)."
+  },
+  {
+   "src": "if()",
+   "problem": "Use if(condition, then, else)."
+  },
+  {
+   "src": "duration()",
+   "problem": "Use duration(seconds)."
+  },
+  {
+   "src": "format_time()",
+   "problem": "Use format_time(\"yyyy-MM-dd HH:mm\", timestamp)."
+  },
+  {
+   "src": "task_running()",
+   "problem": "Use task_running(\"name\")."
+  },
+  {
+   "src": "tasks_running()",
+   "problem": null
+  },
+  {
+   "src": "min(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use min(a, b)."
+  },
+  {
+   "src": "max(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use max(a, b)."
+  },
+  {
+   "src": "round(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use round(x)."
+  },
+  {
+   "src": "floor(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use floor(x)."
+  },
+  {
+   "src": "ceil(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use ceil(x)."
+  },
+  {
+   "src": "abs(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use abs(x)."
+  },
+  {
+   "src": "random(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use random(from, to)."
+  },
+  {
+   "src": "length(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use length(text)."
+  },
+  {
+   "src": "contains(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use contains(text, part)."
+  },
+  {
+   "src": "number(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use number(x)."
+  },
+  {
+   "src": "text(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use text(x)."
+  },
+  {
+   "src": "json(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use json(text, \"path\")."
+  },
+  {
+   "src": "json_count(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use json_count(text, \"path\")."
+  },
+  {
+   "src": "is_json(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use is_json(text)."
+  },
+  {
+   "src": "color_match(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use color_match(color, \"#ff0000\", tolerance)."
+  },
+  {
+   "src": "quote(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use quote(text)."
+  },
+  {
+   "src": "encode(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use encode(text)."
+  },
+  {
+   "src": "upper(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use upper(text)."
+  },
+  {
+   "src": "lower(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use lower(text)."
+  },
+  {
+   "src": "capitalize(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use capitalize(text)."
+  },
+  {
+   "src": "trim(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use trim(text)."
+  },
+  {
+   "src": "replace(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use replace(text, old, new)."
+  },
+  {
+   "src": "substring(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use substring(text, start, length)."
+  },
+  {
+   "src": "find(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use find(text, part)."
+  },
+  {
+   "src": "count(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use count(text, part)."
+  },
+  {
+   "src": "starts_with(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use starts_with(text, part)."
+  },
+  {
+   "src": "ends_with(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use ends_with(text, part)."
+  },
+  {
+   "src": "before(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use before(text, part)."
+  },
+  {
+   "src": "after(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use after(text, part)."
+  },
+  {
+   "src": "split(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use split(text, separator, index)."
+  },
+  {
+   "src": "repeat(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use repeat(text, times)."
+  },
+  {
+   "src": "pad(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use pad(text, length, fill)."
+  },
+  {
+   "src": "fixed(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use fixed(x, decimals)."
+  },
+  {
+   "src": "if(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use if(condition, then, else)."
+  },
+  {
+   "src": "duration(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use duration(seconds)."
+  },
+  {
+   "src": "format_time(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use format_time(\"yyyy-MM-dd HH:mm\", timestamp)."
+  },
+  {
+   "src": "task_running(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use task_running(\"name\")."
+  },
+  {
+   "src": "tasks_running(a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a)",
+   "problem": "Use tasks_running()."
+  }
+ ],
+ "tags": [
+  "Time",
+  "Time24",
+  "Date",
+  "LongDate",
+  "Weekday",
+  "Year",
+  "Month",
+  "Day",
+  "Hour",
+  "Minute",
+  "Second",
+  "Timestamp",
+  "FileTime",
+  "StartTime",
+  "Elapsed",
+  "ElapsedSeconds",
+  "Macro",
+  "Script",
+  "Repeat"
+ ],
+ "texts": [
+  {
+   "text": "",
+   "parts": []
+  },
+  {
+   "text": "plain",
+   "parts": [
+    {
+     "text": "plain"
+    }
+   ]
+  },
+  {
+   "text": "${Time}",
+   "parts": [
+    {
+     "tag": "Time"
+    }
+   ]
+  },
+  {
+   "text": "At ${ time }, ${a}${json}!",
+   "parts": [
+    {
+     "text": "At "
+    },
+    {
+     "tag": " time "
+    },
+    {
+     "text": ", "
+    },
+    {
+     "tag": "a"
+    },
+    {
+     "tag": "json"
+    },
+    {
+     "text": "!"
+    }
+   ]
+  },
+  {
+   "text": "$${1 + 1} \\${Date}",
+   "parts": [
+    {
+     "text": "$"
+    },
+    {
+     "tag": "1 + 1"
+    },
+    {
+     "text": " \\"
+    },
+    {
+     "tag": "Date"
+    }
+   ]
+  },
+  {
+   "text": "${",
+   "parts": [
+    {
+     "text": "${"
+    }
+   ]
+  },
+  {
+   "text": "${}",
+   "parts": [
+    {
+     "text": "${}"
+    }
+   ]
+  },
+  {
+   "text": "${Tmie}",
+   "parts": [
+    {
+     "text": "${Tmie}"
+    }
+   ]
+  },
+  {
+   "text": "${Time",
+   "parts": [
+    {
+     "text": "${Time"
+    }
+   ]
+  },
+  {
+   "text": "${it's}",
+   "parts": [
+    {
+     "text": "${it's}"
+    }
+   ]
+  },
+  {
+   "text": "${foo ${Year}}",
+   "parts": [
+    {
+     "text": "${foo "
+    },
+    {
+     "tag": "Year"
+    },
+    {
+     "text": "}"
+    }
+   ]
+  },
+  {
+   "text": "${replace(a, \"}\", '\\'')}x",
+   "parts": [
+    {
+     "tag": "replace(a, \"}\", '\\'')"
+    },
+    {
+     "text": "x"
+    }
+   ]
+  },
+  {
+   "text": "😀${a}😀",
+   "parts": [
+    {
+     "text": "😀"
+    },
+    {
+     "tag": "a"
+    },
+    {
+     "text": "😀"
+    }
+   ]
+  },
+  {
+   "text": "`${HOME}/${Date}`",
+   "parts": [
+    {
+     "text": "`${HOME}/"
+    },
+    {
+     "tag": "Date"
+    },
+    {
+     "text": "`"
+    }
+   ]
+  },
+  {
+   "text": "${1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111}",
+   "parts": [
+    {
+     "tag": "1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111"
+    }
+   ]
+  },
+  {
+   "text": "${11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111}",
+   "parts": [
+    {
+     "text": "${11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111}"
+    }
+   ]
+  },
+  {
+   "text": "${\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"}",
+   "parts": [
+    {
+     "tag": "\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\""
+    }
+   ]
+  },
+  {
+   "text": "${\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"}",
+   "parts": [
+    {
+     "text": "${\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"}"
+    }
+   ]
   }
  ]
 }

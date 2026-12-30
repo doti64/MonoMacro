@@ -1,6 +1,6 @@
 /** Collapsible, resizable run log drawer shown under the editor stage. */
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { ChevronDown, CircleCheck, CircleX, Copy, Eraser, Info, Save, Search, Square, TriangleAlert } from 'lucide-react';
+import { ChevronDown, CircleCheck, CirclePause, CircleX, Copy, Eraser, Info, LoaderCircle, Save, Search, Square, TriangleAlert } from 'lucide-react';
 import { stepLabels } from '@core/project';
 import { formatMs, matches } from '@core/util';
 import { revealNode } from '../../stores/editorActions';
@@ -19,6 +19,9 @@ const FILTERS: Array<{ id: LogFilter; label: string; title: string }> = [
   { id: 'steps', label: 'Steps', title: 'Show executed steps only' },
   { id: 'issues', label: 'Issues', title: 'Show warnings and errors only' }
 ];
+
+/** Task filter for the lines of the main script. No task can have this name. */
+const MAIN = '\n';
 
 function passes(entry: RunLogEntry, filter: LogFilter): boolean {
   if (filter === 'steps') return entry.kind === 'action';
@@ -54,6 +57,8 @@ export function RunLog() {
   const setPanelOpen = useRunStore((s) => s.setPanelOpen);
   const clearLogs = useRunStore((s) => s.clearLogs);
   const stopRun = useRunStore((s) => s.stopRun);
+  const tasks = useRunStore((s) => s.tasks);
+  const stopTask = useRunStore((s) => s.stopTask);
   const macro = useEditorStore((s) => s.doc);
   const elapsed = useRunElapsed();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -61,13 +66,18 @@ export function RunLog() {
   const followRef = useRef(true);
   const [filter, setFilter] = useState<LogFilter>('all');
   const [query, setQuery] = useState('');
+  const [chosenTask, setTask] = useState('');
   const [height, setHeight] = useState(() => clampHeight(Number(localStorage.getItem(HEIGHT_KEY)) || DEFAULT_HEIGHT));
 
   const nodeLabels = useMemo(() => (macro ? stepLabels(macro) : new Map<string, string>()), [macro]);
 
+  const taskNames = useMemo(() => [...new Set([...tasks.map((t) => t.name), ...logs.flatMap((l) => l.task ?? [])])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [tasks, logs]);
+  // The task may be from an earlier run.
+  const task = taskNames.length > 0 && (chosenTask === MAIN || taskNames.includes(chosenTask)) ? chosenTask : '';
+
   const visible = useMemo(
-    () => logs.filter((l) => passes(l, filter) && (!query.trim() || matches(`${l.message} ${(l.nodeId && nodeLabels.get(l.nodeId)) || ''}`, query))),
-    [logs, filter, query, nodeLabels]
+    () => logs.filter((l) => passes(l, filter) && (!task || (l.task ?? MAIN) === task) && (!query.trim() || matches(`${l.message} ${(l.nodeId && nodeLabels.get(l.nodeId)) || ''}`, query))),
+    [logs, filter, task, query, nodeLabels]
   );
 
   const lastId = visible[visible.length - 1]?.id;
@@ -139,6 +149,17 @@ export function RunLog() {
             </button>
           ))}
         </div>
+        {taskNames.length > 0 && (
+          <select className={cx('run-log-task', task && 'active')} value={task} aria-label="Show the lines of one task" title="Show the lines of one task" onChange={(e) => setTask(e.target.value)}>
+            <option value="">All tasks</option>
+            <option value={MAIN}>Main script</option>
+            {taskNames.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        )}
         <label className="run-log-search">
           <Search size={11} />
           <input type="text" value={query} placeholder="Search" aria-label="Search the log" spellCheck={false} onChange={(e) => setQuery(e.target.value)} />
@@ -162,6 +183,25 @@ export function RunLog() {
           <ChevronDown size={14} />
         </button>
       </header>
+
+      {running && tasks.length > 0 && (
+        <div className="run-tasks" aria-label="Running tasks">
+          {tasks.map((t) => {
+            const step = t.nodeId ? nodeLabels.get(t.nodeId) : undefined;
+            return (
+              <span key={t.id} className={cx('run-task', t.paused && 'is-paused')}>
+                {t.paused ? <CirclePause size={11} /> : <LoaderCircle size={11} className={cx(!paused && 'spin')} />}
+                <button type="button" className="run-task-name" title={step ? `At: ${step}. Click to show the step.` : 'Between two steps'} disabled={!step} onClick={() => t.nodeId && revealNode(t.nodeId)}>
+                  {t.name}
+                </button>
+                <button type="button" className="icon-btn icon-btn-xs danger-hover" title={`Stop only the task ${t.name}`} aria-label={`Stop the task ${t.name}`} onClick={() => void stopTask(t.id)}>
+                  <Square size={9} fill="currentColor" />
+                </button>
+              </span>
+            );
+          })}
+        </div>
+      )}
 
       <div
         ref={scrollRef}
@@ -193,6 +233,11 @@ export function RunLog() {
                 <span className="log-icon">
                   <LogIcon entry={entry} />
                 </span>
+                {entry.task && (
+                  <button type="button" className="log-node log-task" title="Show only the lines of this task" onClick={() => setTask(entry.task === task ? '' : (entry.task ?? ''))}>
+                    {entry.task}
+                  </button>
+                )}
                 <span className="log-msg">{entry.message}</span>
                 {nodeId && label && (
                   <button type="button" className="log-node" title="Show this step" onClick={() => revealNode(nodeId)}>

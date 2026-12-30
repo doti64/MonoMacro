@@ -11,7 +11,7 @@ import { formatRunLog, runLogFileName } from '@core/runLog';
 import { formatMs } from '@core/util';
 import type { LogLevel } from '@core/types';
 import type { RunResult } from '@shared/engine';
-import type { ActiveRunInfo, DebugCommand, PausedState, RunMode, RunRequest, RunSource, RunStreamEvent } from '@shared/api';
+import type { ActiveRunInfo, ActiveTask, DebugCommand, PausedState, RunMode, RunRequest, RunSource, RunStreamEvent } from '@shared/api';
 import { toast, toastError, useAppStore } from './appStore';
 import { useEditorStore } from './editorStore';
 
@@ -24,6 +24,8 @@ export interface RunLogEntry {
   kind: RunLogKind;
   message: string;
   nodeId?: string;
+  /** Name of the task; none for the main script. */
+  task?: string;
   elapsedMs?: number;
   time: number;
 }
@@ -40,7 +42,9 @@ interface RunState {
   info: ActiveRunInfo | null;
   logs: RunLogEntry[];
   finished: FinishedRun | null;
-  activeNodeId: string | null;
+  /** Steps that are being executed, one for the main script and each task. */
+  activeNodes: ReadonlySet<string>;
+  tasks: ActiveTask[];
   /** Set while the debugger holds the run before a step. */
   paused: PausedState | null;
   /** A step command is being carried out. */
@@ -58,6 +62,7 @@ interface RunState {
   handleEvents: (events: RunStreamEvent[]) => void;
   startRun: (req: RunRequest) => Promise<boolean>;
   stopRun: () => Promise<void>;
+  stopTask: (id: number) => Promise<void>;
   debugCommand: (command: DebugCommand) => Promise<void>;
   clearLogs: () => void;
   setPanelOpen: (open: boolean) => void;
@@ -91,7 +96,7 @@ type LogEvent = Extract<RunStreamEvent, { type: 'log' }>;
 
 /** Adds many lines at once: copies and renders the list only once. */
 function pushLogs(logs: RunLogEntry[], events: LogEvent[]): RunLogEntry[] {
-  const entries = events.map((ev): RunLogEntry => ({ id: ++logSeq, kind: ev.level, message: ev.message, nodeId: ev.nodeId, elapsedMs: ev.elapsedMs, time: ev.time }));
+  const entries = events.map((ev): RunLogEntry => ({ id: ++logSeq, kind: ev.level, message: ev.message, nodeId: ev.nodeId, task: ev.task, elapsedMs: ev.elapsedMs, time: ev.time }));
   for (const entry of entries) history.push(entry);
   if (history.length > MAX_HISTORY) {
     historyDropped += history.length - (MAX_HISTORY - 5_000);
@@ -114,13 +119,14 @@ const PAUSE_NOTES: Partial<Record<PausedState['reason'], string>> = {
   'run-to': 'Paused at the selected step'
 };
 
+const IDLE = { activeNodes: new Set<string>(), tasks: [] as ActiveTask[] };
 const NOT_PAUSED = { paused: null, stepping: false, pausePending: false };
 
 export const useRunStore = create<RunState>((set, get) => ({
   info: null,
   logs: [],
   finished: null,
-  activeNodeId: null,
+  ...IDLE,
   ...NOT_PAUSED,
   pausedMs: 0,
   lastRun: null,
@@ -147,7 +153,7 @@ export const useRunStore = create<RunState>((set, get) => ({
           lastRun: info,
           ...NOT_PAUSED,
           pausedMs: 0,
-          activeNodeId: null,
+          ...IDLE,
           finished: null,
           panelOpen: true,
           logs: pushLog([], {
@@ -157,10 +163,9 @@ export const useRunStore = create<RunState>((set, get) => ({
         });
         return;
       }
-      case 'node': {
+      case 'active': {
         if (!state.info || state.info.runId !== ev.runId) return;
-        if (ev.phase === 'enter') set({ activeNodeId: ev.nodeId });
-        else if (state.activeNodeId === ev.nodeId) set({ activeNodeId: null });
+        set({ activeNodes: new Set([ev.nodeId, ...ev.tasks.map((t) => t.nodeId)].filter((id) => id !== null)), tasks: ev.tasks });
         return;
       }
       case 'log': {
@@ -177,7 +182,7 @@ export const useRunStore = create<RunState>((set, get) => ({
           paused: ev.state,
           stepping: false,
           pausePending: false,
-          ...(note ? { logs: pushLog(state.logs, { kind: 'system', message: note, nodeId: ev.state.nodeId, elapsedMs: ev.state.elapsedMs }) } : {})
+          ...(note ? { logs: pushLog(state.logs, { kind: 'system', message: note, nodeId: ev.state.nodeId, task: ev.state.task, elapsedMs: ev.state.elapsedMs }) } : {})
         });
         if (!repeated && useEditorStore.getState().doc?.id === state.info.macroId) useEditorStore.getState().openScriptOf(ev.state.nodeId);
         if (!repeated) window.dispatchEvent(new CustomEvent('mm:debug-focus', { detail: ev.state.nodeId }));
@@ -197,7 +202,7 @@ export const useRunStore = create<RunState>((set, get) => ({
           result: ev.result
         };
         const logs = pushLog(state.logs, { kind: 'system', message: describeResult(finished), elapsedMs: ev.result.durationMs });
-        set({ info: null, activeNodeId: null, ...NOT_PAUSED, finishedAt: Date.now(), finished, logs, panelOpen: true });
+        set({ info: null, ...IDLE, ...NOT_PAUSED, finishedAt: Date.now(), finished, logs, panelOpen: true });
         if (ev.result.status === 'success') {
           toast('success', 'Macro finished', `${ev.macroName} · ${describeResult(finished).toLowerCase()}`);
         } else if (ev.result.status === 'error') {
@@ -263,6 +268,14 @@ export const useRunStore = create<RunState>((set, get) => ({
     }
   },
 
+  async stopTask(id) {
+    try {
+      await api.run.stopTask(id);
+    } catch (err) {
+      toastError('Could not stop the task', err);
+    }
+  },
+
   async debugCommand(command) {
     const state = get();
     if (!state.info) return;
@@ -314,7 +327,7 @@ function runLogText(): { name: string; text: string } | null {
   const labels = macro ? stepLabels(macro) : new Map<string, string>();
   const macroName = lastRun?.macroName ?? 'Macro';
   const text = formatRunLog(
-    history.map((l) => ({ kind: l.kind, message: l.message, time: l.time, elapsedMs: l.elapsedMs, step: l.nodeId ? labels.get(l.nodeId) : undefined })),
+    history.map((l) => ({ kind: l.kind, message: l.message, time: l.time, elapsedMs: l.elapsedMs, step: l.nodeId ? labels.get(l.nodeId) : undefined, task: l.task })),
     {
       macroName,
       mode: lastRun?.mode,

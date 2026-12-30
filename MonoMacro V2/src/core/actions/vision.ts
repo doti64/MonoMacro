@@ -119,7 +119,7 @@ export const visionActions = [
   moduleAction('Recognition', {
     type: 'vision.save',
     title: 'Save recognition model',
-    description: 'Save a model to a file, so that later runs need no training.',
+    description: 'Save a model to a file, so that later runs need no training. Creates the file and missing folders.',
     icon: 'vision-save',
     params: [
       model,

@@ -87,7 +87,7 @@ export function SimpleEditor() {
   const duplicateSelection = useEditorStore((s) => s.duplicateSelection);
 
   const runInfo = useRunStore((s) => s.info);
-  const activeNodeId = useRunStore((s) => s.activeNodeId);
+  const activeNodes = useRunStore((s) => s.activeNodes);
   const pausedNodeId = useRunStore((s) => s.paused?.nodeId ?? null);
   const breakpoints = useBreakpoints(macro?.id);
   const finishedRun = useRunStore((s) => s.finished);
@@ -192,7 +192,7 @@ export function SimpleEditor() {
 
   const runningHere = runInfo?.macroId === macro.id;
   const pausedId = runningHere ? pausedNodeId : null;
-  const runningId = runningHere && !pausedId ? activeNodeId : null;
+  const runningIds = runningHere && !pausedId ? activeNodes : null;
   const failedNodeId =
     finishedRun && finishedRun.macroId === macro.id && finishedRun.result.status === 'error' ? (finishedRun.result.failedNodeId ?? null) : null;
 
@@ -350,7 +350,7 @@ export function SimpleEditor() {
     const def = stepDef(doc, action);
     const color = actionColor(def);
     const selected = selectedIds.includes(action.id);
-    const running = runningId === action.id;
+    const running = !!runningIds?.has(action.id);
     const paused = pausedId === action.id;
     const failed = failedNodeId === action.id;
     const flashing = !!flash[action.id];

@@ -132,7 +132,7 @@ export function AdvancedEditor() {
   const settings = useAppStore((s) => s.settings);
   const updateSettings = useAppStore((s) => s.updateSettings);
   const runInfo = useRunStore((s) => s.info);
-  const activeNodeId = useRunStore((s) => s.activeNodeId);
+  const activeNodes = useRunStore((s) => s.activeNodes);
   const pausedNodeId = useRunStore((s) => s.paused?.nodeId ?? null);
   const breakpoints = useBreakpoints(macro?.id);
   const finishedRun = useRunStore((s) => s.finished);
@@ -357,7 +357,7 @@ export function AdvancedEditor() {
 
   const runningHere = runInfo?.macroId === macro.id;
   const pausedId = runningHere ? pausedNodeId : null;
-  const runningId = runningHere && !pausedId ? activeNodeId : null;
+  const runningIds = runningHere && !pausedId ? activeNodes : null;
   const failedNodeId =
     finishedRun && finishedRun.macroId === macro.id && finishedRun.result.status === 'error' ? (finishedRun.result.failedNodeId ?? null) : null;
 
@@ -901,7 +901,7 @@ export function AdvancedEditor() {
             const geo = nodeGeometry(action);
             const color = actionColor(def);
             const selected = selectedIds.includes(action.id);
-            const running = runningId === action.id;
+            const running = !!runningIds?.has(action.id);
             const paused = pausedId === action.id;
             const failed = failedNodeId === action.id;
             const flashing = !!flash[action.id];

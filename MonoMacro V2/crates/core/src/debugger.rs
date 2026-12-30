@@ -63,7 +63,27 @@ pub struct PauseInfo {
     /// Ids of the scripts being executed, main script first.
     pub calls: Vec<Arc<str>>,
     pub reason: PauseReason,
+    /// Name of the task that the step belongs to, if it is not the main script.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub task: Option<Arc<str>>,
     pub variables: Vec<VariableSnapshot>,
+}
+
+/// What a step has to do before it runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Check {
+    Go,
+    Pause(PauseReason),
+    /// Another task is paused, which holds all of them.
+    Hold,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Paused {
+    Resumed,
+    Stopped,
+    /// Another task paused at the same moment.
+    Taken,
 }
 
 type PauseHook = Box<dyn Fn(&PauseInfo) + Send + Sync>;
@@ -73,6 +93,8 @@ struct State {
     breakpoints: HashSet<String>,
     command: Resume,
     over_depth: usize,
+    /// The task that a step command belongs to.
+    task: u64,
     start_pending: bool,
     pause_requested: bool,
     current: Option<(PauseInfo, Instant)>,
@@ -95,6 +117,7 @@ impl Debugger {
             breakpoints: breakpoints.into_iter().collect(),
             command: Resume::Continue,
             over_depth: 0,
+            task: 0,
             start_pending: pause_at_start,
             pause_requested: false,
             current: None,
@@ -107,7 +130,7 @@ impl Debugger {
     }
 
     fn arm(&self, s: &State) {
-        let armed = !s.breakpoints.is_empty() || s.start_pending || s.pause_requested || s.command != Resume::Continue;
+        let armed = !s.breakpoints.is_empty() || s.start_pending || s.pause_requested || s.command != Resume::Continue || s.current.is_some();
         self.armed.store(armed, Ordering::Release);
     }
 
@@ -163,50 +186,75 @@ impl Debugger {
         true
     }
 
-    /// Whether the run has to pause before this step.
-    pub fn check(&self, node_id: &str, depth: usize) -> Option<PauseReason> {
+    /// Whether a task has to pause before this step.
+    pub fn check(&self, task: u64, node_id: &str, depth: usize) -> Check {
         if !self.armed.load(Ordering::Acquire) {
-            return None;
+            return Check::Go;
         }
         let s = self.state.lock();
+        if s.current.is_some() {
+            return Check::Hold;
+        }
         if s.breakpoints.contains(node_id) {
-            return Some(PauseReason::Breakpoint);
+            return Check::Pause(PauseReason::Breakpoint);
         }
         if s.start_pending {
-            return Some(PauseReason::Start);
+            return Check::Pause(PauseReason::Start);
         }
         match &s.command {
-            Resume::RunTo { node_id: id } if id == node_id => Some(PauseReason::RunTo),
-            _ if s.pause_requested => Some(PauseReason::Pause),
-            Resume::Step => Some(PauseReason::Step),
-            Resume::StepOver if depth <= s.over_depth => Some(PauseReason::Step),
-            _ => None,
+            Resume::RunTo { node_id: id } if id == node_id => Check::Pause(PauseReason::RunTo),
+            _ if s.pause_requested => Check::Pause(PauseReason::Pause),
+            Resume::Step if s.task == task => Check::Pause(PauseReason::Step),
+            Resume::StepOver if s.task == task && depth <= s.over_depth => Check::Pause(PauseReason::Step),
+            _ => Check::Go,
         }
     }
 
-    /// Holds the run until it is resumed. False when it was stopped instead.
-    pub fn pause(&self, info: PauseInfo) -> bool {
+    /// Waits while another task is paused. `own` is the stop signal of the task that asks.
+    pub fn hold(&self, own: &Control) {
+        self.control.wait_until(|| own.stopped() || self.state.lock().current.is_none());
+    }
+
+    /// The task ran its last step. Stepping goes on with whichever task is next.
+    pub fn task_ended(&self, task: u64) {
+        let mut s = self.state.lock();
+        if s.task == task && s.current.is_none() && matches!(s.command, Resume::Step | Resume::StepOver) {
+            s.command = Resume::Continue;
+            s.pause_requested = true;
+            self.arm(&s);
+        }
+    }
+
+    /// Holds the run until it is resumed. `own` is the stop signal of the task.
+    pub fn pause(&self, info: PauseInfo, task: u64, own: &Control) -> Paused {
         {
             let mut s = self.state.lock();
+            if s.current.is_some() {
+                return Paused::Taken;
+            }
             s.start_pending = false;
             s.pause_requested = false;
             s.command = Resume::Continue;
+            s.task = task;
             s.released = false;
             s.current = Some((info.clone(), Instant::now()));
             self.arm(&s);
         }
         (self.on_pause)(&info);
-        let resumed = self.control.wait_until(|| self.state.lock().released);
+        let resumed = self.control.wait_until(|| own.stopped() || self.state.lock().released);
         {
             let mut s = self.state.lock();
             if let Some((_, since)) = s.current.take() {
                 s.paused_total += since.elapsed();
             }
             s.released = false;
+            self.arm(&s);
         }
         if resumed {
             (self.on_resume)();
         }
-        resumed
+        // Lets the other tasks go on.
+        self.control.notify();
+        if resumed && !own.stopped() { Paused::Resumed } else { Paused::Stopped }
     }
 }

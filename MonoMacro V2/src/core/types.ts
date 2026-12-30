@@ -45,14 +45,18 @@ export type ParamField = { key: string; label: string; help?: string; showIf?: (
   | { type: 'condition' }
   /** Name of a variable in scope. */
   | { type: 'variable' }
-  /** Variable that receives a result; may be empty. New ones get `valueType`. */
-  | { type: 'output'; valueType: ValueType }
+  /** Variable that receives a result; may be empty. New ones get `valueType`, or what `valueTypeOf` says if it depends on other fields. */
+  | { type: 'output'; valueType: ValueType; valueTypeOf?: (params: Params) => ValueType }
   /** Names of image variables, at most `max`. */
   | { type: 'images'; max: number }
+  /** File name of an application that is approved for memory access. */
+  | { type: 'app' }
   /** Id of a Discord webhook in the settings. */
   | { type: 'webhook' }
   /** Expression source, see expressions.ts. */
   | { type: 'expression'; placeholder?: string }
+  /** Name of a task; empty means all. */
+  | { type: 'task' }
   /** Id of a macro asset. */
   | { type: 'asset' }
 );
@@ -191,7 +195,12 @@ export interface ScriptInfo {
 }
 
 /** An additional script or a custom operation. */
-export interface MacroScript extends ScriptInfo, ScriptBody {}
+export interface MacroScript extends ScriptInfo, ScriptBody {
+  /** For custom operations: the script that defines them. Without one it is the main script. */
+  owner?: string;
+  /** Other tasks cannot use mouse and keyboard while this runs. */
+  keepInput?: true;
+}
 
 export interface MacroAsset {
   id: string;

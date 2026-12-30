@@ -1,0 +1,289 @@
+{
+  "format": "monomacro",
+  "version": 2,
+  "app": "MonoMacro 2.0.0",
+  "exportedAt": "2026-12-30T12:00:00.000Z",
+  "macro": {
+    "id": "m_read_memory",
+    "name": "Read memory",
+    "description": "Shows the memory steps with the Windows Character Map: selects it, reads the first two letters of the program and watches them for 2 seconds. Turn on memory access in the settings, approve C:\\Windows\\System32\\charmap.exe and start it first.",
+    "icon": "cpu",
+    "iconColor": "#9ccc65",
+    "tags": [
+      "memory"
+    ],
+    "folderId": null,
+    "favorite": false,
+    "createdAt": "2026-12-30T12:00:00.000Z",
+    "updatedAt": "2026-12-30T12:00:00.000Z",
+    "settings": {
+      "repeat": 1,
+      "repeatDelayMs": 0
+    },
+    "actions": [
+      {
+        "id": "r1",
+        "type": "memory.select",
+        "params": {
+          "app": "charmap.exe",
+          "process": "main",
+          "instance": "newest",
+          "pid": "",
+          "result": "",
+          "onError": "stop",
+          "errorTo": ""
+        },
+        "enabled": true,
+        "order": 0,
+        "pos": {
+          "x": 80,
+          "y": 80
+        },
+        "groupId": null,
+        "note": "Approve C:\\Windows\\System32\\charmap.exe under Settings > Memory access and start it first."
+      },
+      {
+        "id": "r2",
+        "type": "memory.read",
+        "params": {
+          "process": "main",
+          "address": "charmap.exe+0x0",
+          "dataType": "text",
+          "length": 2,
+          "value": "start",
+          "changed": "",
+          "previous": "",
+          "difference": "",
+          "result": "details",
+          "onError": "stop",
+          "errorTo": ""
+        },
+        "enabled": true,
+        "order": 1,
+        "pos": {
+          "x": 80,
+          "y": 220
+        },
+        "groupId": null,
+        "note": "Every program begins with the letters MZ, so this shows whether reading works."
+      },
+      {
+        "id": "r3",
+        "type": "flow.if",
+        "params": {
+          "condition": {
+            "type": "expr",
+            "expression": "start == \"MZ\""
+          }
+        },
+        "enabled": true,
+        "order": 2,
+        "pos": {
+          "x": 80,
+          "y": 360
+        },
+        "groupId": null
+      },
+      {
+        "id": "r4",
+        "type": "flow.log",
+        "params": {
+          "message": "Reading works: ${details}",
+          "level": "success"
+        },
+        "enabled": true,
+        "order": 3,
+        "pos": {
+          "x": 80,
+          "y": 500
+        },
+        "groupId": null
+      },
+      {
+        "id": "r5",
+        "type": "flow.log",
+        "params": {
+          "message": "Unexpected value: ${start}",
+          "level": "warn"
+        },
+        "enabled": true,
+        "order": 4,
+        "pos": {
+          "x": 80,
+          "y": 640
+        },
+        "groupId": null
+      },
+      {
+        "id": "r6",
+        "type": "memory.monitor",
+        "params": {
+          "monitor": "watch",
+          "process": "main",
+          "address": "charmap.exe+0x0",
+          "dataType": "text",
+          "length": 2,
+          "when": "changes",
+          "everyMs": 100,
+          "onError": "stop",
+          "errorTo": ""
+        },
+        "enabled": true,
+        "order": 5,
+        "pos": {
+          "x": 80,
+          "y": 780
+        },
+        "groupId": null,
+        "note": "Replace the address and data type with a value that changes."
+      },
+      {
+        "id": "r7",
+        "type": "memory.wait",
+        "params": {
+          "monitor": "watch",
+          "timeoutMs": 2000,
+          "changed": "changed",
+          "value": "start",
+          "previous": "",
+          "difference": "",
+          "result": "",
+          "onError": "continue",
+          "errorTo": ""
+        },
+        "enabled": true,
+        "order": 6,
+        "pos": {
+          "x": 80,
+          "y": 920
+        },
+        "groupId": null
+      },
+      {
+        "id": "r8",
+        "type": "flow.log",
+        "params": {
+          "message": "Changed within 2 seconds: ${changed}",
+          "level": "info"
+        },
+        "enabled": true,
+        "order": 7,
+        "pos": {
+          "x": 80,
+          "y": 1060
+        },
+        "groupId": null
+      },
+      {
+        "id": "r9",
+        "type": "memory.stop",
+        "params": {
+          "monitor": "watch",
+          "onError": "stop",
+          "errorTo": ""
+        },
+        "enabled": true,
+        "order": 8,
+        "pos": {
+          "x": 80,
+          "y": 1200
+        },
+        "groupId": null
+      }
+    ],
+    "connections": [
+      {
+        "id": "r1:out",
+        "from": "r1",
+        "fromPort": "out",
+        "to": "r2"
+      },
+      {
+        "id": "r2:out",
+        "from": "r2",
+        "fromPort": "out",
+        "to": "r3"
+      },
+      {
+        "id": "r3:true",
+        "from": "r3",
+        "fromPort": "true",
+        "to": "r4"
+      },
+      {
+        "id": "r3:false",
+        "from": "r3",
+        "fromPort": "false",
+        "to": "r5"
+      },
+      {
+        "id": "r3:out",
+        "from": "r3",
+        "fromPort": "out",
+        "to": "r6"
+      },
+      {
+        "id": "r6:out",
+        "from": "r6",
+        "fromPort": "out",
+        "to": "r7"
+      },
+      {
+        "id": "r7:out",
+        "from": "r7",
+        "fromPort": "out",
+        "to": "r8"
+      },
+      {
+        "id": "r8:out",
+        "from": "r8",
+        "fromPort": "out",
+        "to": "r9"
+      }
+    ],
+    "groups": [],
+    "view": {
+      "advanced": {
+        "panX": 48,
+        "panY": 48,
+        "zoom": 1
+      }
+    },
+    "entry": {
+      "id": "main",
+      "name": "Main",
+      "description": "",
+      "inputs": [],
+      "outputs": [],
+      "variables": []
+    },
+    "scripts": [],
+    "operations": [],
+    "variables": [
+      {
+        "id": "v1",
+        "name": "start",
+        "type": "text",
+        "value": ""
+      },
+      {
+        "id": "v2",
+        "name": "details",
+        "type": "text",
+        "value": ""
+      },
+      {
+        "id": "v3",
+        "name": "changed",
+        "type": "boolean",
+        "value": false
+      }
+    ],
+    "assets": [],
+    "stats": {
+      "runs": 0,
+      "lastRunAt": null,
+      "lastRunStatus": null
+    }
+  }
+}

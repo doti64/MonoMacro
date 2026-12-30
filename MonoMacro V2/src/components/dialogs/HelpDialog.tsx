@@ -1,4 +1,4 @@
-import { Blocks, Bug, Camera, CircleHelp, FileJson, GitBranch, Globe, ListTree, ScanSearch, Workflow } from 'lucide-react';
+import { Blocks, Bug, Camera, CircleHelp, FileJson, GitBranch, Globe, Layers, ListTree, Palette, MemoryStick, ScanSearch, Workflow } from 'lucide-react';
 import { useAppStore } from '../../stores/appStore';
 import { Modal } from '../common/Modal';
 
@@ -96,7 +96,7 @@ export function HelpDialog() {
             <span>Scripts, custom operations & variables</span>
           </div>
           <p>
-            The macro panel on the left lists everything a macro contains. The <strong>main script</strong> runs when the macro starts. Other <strong>scripts</strong> and <strong>custom operations</strong> run when a step calls them; both appear in the action library, and editing one changes every step that uses it.
+            The macro panel on the left lists everything a macro contains. The <strong>main script</strong> runs when the macro starts. Other <strong>scripts</strong> run when a step calls them. Every script can hold any number of <strong>custom operations</strong>, which are reusable steps. Both appear in the action library, custom operations grouped by their script, and editing one changes every step that uses it.
           </p>
           <ul>
             <li>Give a script inputs and outputs in its settings. A call fills the inputs and can store the outputs in variables.</li>
@@ -104,7 +104,27 @@ export function HelpDialog() {
             <li>
               Click <code>f(x)</code> next to a setting to calculate it, e.g. <code>x + 10</code> or <code>"Round " + count</code>. Text goes in quotes.
             </li>
+            <li>
+              Texts can contain tags: <code>{'Started at ${Time}'}</code> becomes “Started at 3:46 PM”. Click <code>{'${ }'}</code> next to a text to insert one. Variables and calculations work too, e.g. <code>{'${count + 1}'}</code>.
+            </li>
             <li>Scripts cannot call themselves, directly or through others.</li>
+          </ul>
+        </section>
+
+        <section className="help-card">
+          <div className="help-card-head">
+            <Layers size={15} />
+            <span>Tasks: several things at the same time</span>
+          </div>
+          <p>
+            Select a step that runs a script or custom operation and turn on <strong>Run as separate task</strong>. It then runs beside the rest of the macro, for example to watch your health while the main script farms. Up to 32 tasks can run at once.
+          </p>
+          <ul>
+            <li>The steps under <strong>Tasks</strong> wait for, stop, pause and resume tasks. In conditions, use <code>task_running("Watch health")</code> and <code>tasks_running()</code>.</li>
+            <li>Tasks take turns with mouse and keyboard: a click, drag, key press or text is never interrupted by another task. If several steps belong together, turn on <strong>Keep mouse and keyboard</strong> in the settings of their custom operation.</li>
+            <li>Tasks exchange values through shared variables. <code>count + 1</code> counts correctly even if several tasks do it at once.</li>
+            <li>For a task that repeats forever, set “When the main script ends” to “Stop it”, or the macro never ends.</li>
+            <li>Stop and <strong>End macro</strong> end all tasks. The run log shows which task wrote a line and has a stop button for each task. A breakpoint pauses all of them.</li>
           </ul>
         </section>
 
@@ -141,6 +161,22 @@ export function HelpDialog() {
 
         <section className="help-card">
           <div className="help-card-head">
+            <Palette size={15} />
+            <span>Colors</span>
+          </div>
+          <p>
+            <strong>Find color</strong> gives you a point on the screen that has a color, so that a <strong>Click</strong> step can use it. <strong>Wait for color</strong> waits until one appears or disappears, and <strong>Measure color</strong> tells how full a health bar is.
+          </p>
+          <ul>
+            <li>The pipette next to a color picks it from the screen, with a magnifier next to the mouse. Esc cancels.</li>
+            <li>If the wrong things are found, search a smaller region, lower the tolerance or raise the smallest spot.</li>
+            <li>To click the point, store X and Y in variables and use them in the Click step with <code>f(x)</code>. Check with an If step that something was found.</li>
+            <li>Dry runs read the real screen, so you can test it without clicking.</li>
+          </ul>
+        </section>
+
+        <section className="help-card">
+          <div className="help-card-head">
             <ScanSearch size={15} />
             <span>Recognition</span>
           </div>
@@ -151,6 +187,22 @@ export function HelpDialog() {
             <li>Also add screenshots without the objects as background. Without them the model makes many mistakes.</li>
             <li>It finds things that look nearly the same every time. It does not find rotated objects and does not understand categories such as “any cat”.</li>
             <li>For a captured region, enter its left and top under “Add to X” and “Add to Y”, so that the results fit the mouse steps.</li>
+          </ul>
+        </section>
+
+        <section className="help-card">
+          <div className="help-card-head">
+            <MemoryStick size={15} />
+            <span>Memory (optional)</span>
+          </div>
+          <p>
+            Turn on memory access under <strong>Settings</strong> and approve an application. The library then has steps that read values from its memory. They can never change it.
+          </p>
+          <ul>
+            <li><strong>Select process</strong> comes first. <strong>Read memory value</strong> then stores a value, and tells whether it is different from the last time.</li>
+            <li><strong>Start memory monitor</strong> watches a value in the background, and <strong>Wait for memory change</strong> gives you one change after the other.</li>
+            <li>Addresses like <code>game.exe+0x1A2B</code> still fit after a restart of the program, but often not after an update.</li>
+            <li>Protected programs and those that run as administrator cannot be read. MonoMacro does not try to get around this.</li>
           </ul>
         </section>
 

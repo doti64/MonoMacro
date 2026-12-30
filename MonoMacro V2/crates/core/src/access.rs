@@ -31,6 +31,18 @@ pub struct Access {
     pub folders: Vec<FolderGrant>,
     /// `example.com`, `*.example.com` (all subdomains), `host:8080` or `*`.
     pub sites: Vec<String>,
+    pub memory: MemoryAccess,
+}
+
+/// Reading the memory of other programs has a permission of its own, which no
+/// other one includes. There is no level for writing and no way to allow all
+/// applications at once.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MemoryAccess {
+    /// Without this, `apps` has no effect.
+    pub enabled: bool,
+    /// Full paths of the approved program files.
+    pub apps: Vec<String>,
 }
 
 const MAX_ENTRIES: usize = 200;
@@ -60,6 +72,20 @@ pub(crate) fn read_sites(raw: &Map<String, Json>) -> Vec<String> {
         let site = take_chars(site.trim(), 260).to_lowercase();
         if !site.is_empty() && !out.contains(&site) {
             out.push(site);
+        }
+    }
+    out
+}
+
+/// Only full paths of programs. A name alone could belong to any program.
+pub(crate) fn read_apps(raw: &Map<String, Json>) -> Vec<String> {
+    let list = raw.get("memoryApps").and_then(Json::as_array).into_iter().flatten();
+    let mut out: Vec<String> = Vec::new();
+    for path in list.filter_map(Json::as_str).map(str::trim).take(MAX_ENTRIES) {
+        let full = path.get(1..3) == Some(":\\") || path.starts_with("\\\\");
+        let program = path.to_lowercase().ends_with(".exe") && !path.contains(['*', '?', '/']);
+        if full && program && !out.iter().any(|p| p.to_lowercase() == path.to_lowercase()) {
+            out.push(path.into());
         }
     }
     out

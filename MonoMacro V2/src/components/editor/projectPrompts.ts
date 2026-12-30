@@ -7,11 +7,14 @@ export function formatBytes(n: number): string {
   return n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export function promptNewScript(kind: 'script' | 'operation'): void {
+/** `owner`: the script a custom operation goes to. */
+export function promptNewScript(kind: 'script' | 'operation', owner?: string): void {
   const isScript = kind === 'script';
+  const doc = useEditorStore.getState().doc;
+  const home = doc && !isScript ? getScript(doc, owner ?? doc.entry.id)?.info.name : undefined;
   useAppStore.getState().setPrompt({
-    title: isScript ? 'New script' : 'New custom operation',
-    message: isScript ? 'A script is a separate list of steps that other scripts can run.' : 'A custom operation is a reusable step. It appears in the action library and can have inputs and outputs.',
+    title: isScript ? 'New script' : `New custom operation in “${home}”`,
+    message: isScript ? 'A script is a separate list of steps that other scripts can run. It can also hold custom operations.' : 'A custom operation is a reusable step. It appears in the action library under this script and can have inputs and outputs.',
     label: 'Name',
     placeholder: isScript ? 'e.g. Sell loot' : 'e.g. Click and wait',
     confirmLabel: 'Create',
@@ -20,7 +23,7 @@ export function promptNewScript(kind: 'script' | 'operation'): void {
       const { doc } = useEditorStore.getState();
       return doc ? scriptNameError(doc, name) : null;
     },
-    onSubmit: (name) => useEditorStore.getState().createScript(kind, name)
+    onSubmit: (name) => useEditorStore.getState().createScript(kind, name, owner)
   });
 }
 

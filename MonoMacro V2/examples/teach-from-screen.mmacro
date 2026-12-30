@@ -6,7 +6,7 @@
   "macro": {
     "id": "m_teach_from_screen",
     "name": "Teach from screen",
-    "description": "Learns an object that is visible on your main monitor. Set label, left, top, width and height, run the macro and show the object within 3 seconds. Run it again with other positions to improve the model. With an empty label, the screen is learned as background without objects. The model file contains these screenshots.",
+    "description": "Learns an object that is visible on your main monitor. Set label, left, top, width and height, run the macro and show the object within 3 seconds. The first run creates the model file and its folder. Run it again with other positions to improve the model. With an empty label, the screen is learned as background without objects. The model file contains these screenshots.",
     "icon": "target",
     "iconColor": "#e58fd0",
     "tags": [
